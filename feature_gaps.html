@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>기능 격차 (FEATURE_GAPS) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link active" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>기능 격차 (FEATURE_GAPS)</h1>
+<p>기준: 2026-12-23, 기본 도구 24종(조건부 1 포함), 게이트웨이 자동 테스트 112/112. 아래 표의 세부 수치는 과거 기준선이 남아 있을 수 있음.</p>
+<table>
+<thead>
+<tr>
+<th>영역</th>
+<th>현재 실제 상태</th>
+<th>요구·목표</th>
+<th>격차 / 다음 작업</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Foreground/Background 분리(V6 §16)</td>
+<td><code>orchestration/{intent-router,task-manager,events}.ts</code>: 활성 작업 중 메시지 9종 의도 라우팅, 복합 업무→백그라운드 taskId(202)·대화는 별도 run 즉시 응답, 동시 3슬롯(메인 대화 슬롯 미점유), <code>task_events</code> 사용자 스트림+<code>/api/events/stream</code> last-event-id, 취소/재개/우선순위/추가지시(Command Inbox), 같은 대화방 A·B·C 독립 실행 테스트 통과</td>
+<td>대화와 작업 완전 분리, 영구 큐, 독립 컨텍스트·환경, 실시간 전달, 실행 중 지시, 장애 복구</td>
+<td><strong>미구현/미검증</strong>: 작업별 독립 BrowserContext·Git worktree 격리, 승인 대기의 슬롯 비점유(WAITING_APPROVAL도 슬롯으로 계산됨), 작업별 예산 원자 예약·리소스 잠금·멱등성, 서버 재시작 후 체크포인트 자동 재개, 원격 워커 분산, 프론트엔드 전역 작업 패널·<code>isSubmittingMessage</code> UI 전환</td>
+</tr>
+<tr>
+<td>Runtime 분리</td>
+<td><code>server.ts</code> 1,729줄(1,858에서 감소), 7개 라우트를 <code>routes/</code>로 이관(miniapps·mcp·upstream-skills·relationships·projects·activity). <code>runtime.ts</code> 502줄 단일. 웹은 <code>useRunStream</code> 분리 완료(App.tsx 1,353줄)</td>
+<td>routes/·runtime/·providers/ 모듈화, UI 화면은 재작성 금지</td>
+<td>나머지 라우트(auth·threads·runs·approvals·memories·skills·schedules···) 이관 필요. runtime/ 분리 미착수</td>
+</tr>
+<tr>
+<td>의도·참조 해석</td>
+<td><code>intent.ts</code>, <code>context.ts</code> 존재(날짜 범위·문맥 도구)</td>
+<td>인물·프로젝트·날짜 참조 해결</td>
+<td>인물·프로젝트 동적 해석 검증 없음</td>
+</tr>
+<tr>
+<td>동적 도구 검색</td>
+<td><code>capabilities.ts</code>가 관련 도구만 전달하는 어댑터</td>
+<td>관련 도구만 선택</td>
+<td>실모델 선택 정확도 측정 전</td>
+</tr>
+<tr>
+<td>복합 작업 계획</td>
+<td><code>delegate_task</code> 단일 위임(읽기 전용 7도구, 최대 4스텝)</td>
+<td>단계 계획·역할 분배·병렬 2개·검증</td>
+<td>역할(Researcher/Analyst/Writer/Reviewer 등), 예산 상속, 병렬·취합 없음</td>
+</tr>
+<tr>
+<td>체크포인트·재계획</td>
+<td><code>repeat-guard.ts</code> 반복 감지 있음. 중간 체크포인트·재계획 없음</td>
+<td>안전한 재개, 실패 시 재계획</td>
+<td>미구현</td>
+</tr>
+<tr>
+<td>통합 문맥·기억</td>
+<td><code>memory.ts</code> SQLite FTS5 + 문자 중첩 점수, 9유형, 출처. <code>memory-layers.ts</code></td>
+<td>프로필·선호·관계·프로젝트·문서·수정 이력 + 의미 검색</td>
+<td>임베딩/의미 검색 없음(sqlite-vec·Mem0 미검토). FTS+키워드만</td>
+</tr>
+<tr>
+<td>통합 업무 검색</td>
+<td><code>search_everything</code>은 대화·기억·업무 기록·결과물 검색</td>
+<td>연결 서비스(Gmail/Drive/Slack/Notion/GitHub 등) 통합 검색</td>
+<td>외부 provider 도구가 capability 51개에 없음(계정 미연결). 실데이터 없는 보고서 작성 금지</td>
+</tr>
+<tr>
+<td>능동 비서</td>
+<td><code>proactive.ts</code>(제안·브리핑) + <code>scheduler.ts</code>(5필드 cron) + scan/brief API + 자발적 알림 정책(조용한 시간 23–08·하루 3건)</td>
+<td>브리핑·회의 준비·마감·패턴 추천, 중복 제안 방지</td>
+<td>새 제안은 요약 알림으로 발송(정책 큐 경유). 데이터 소스가 외부 서비스와 미연결</td>
+</tr>
+<tr>
+<td>미니앱</td>
+<td>json-render 스펙·렌더러, 도구 4개(create/get/update/list), 버전 스냅샷·복구, 복제, 상태 영속, Puck 시각 편집. 실모델 자연어 생성 E2E 통과</td>
+<td>버전 이력·복구, 복제, 영속 데이터, 외부 데이터, 예약/조건 실행, 도구 등록, 내보내기, Puck 편집</td>
+<td>액션의 AI 도구 등록, 외부 데이터·권한, 공유, 내보내기, 모바일 편집, Puck 추가·삭제·드래그 자동 검증 미구현</td>
+</tr>
+<tr>
+<td>WorkMap</td>
+<td><code>WorkMapView.tsx</code> React Flow(@xyflow/react 13.1.0) 그래프. <code>/api/workmap</code>이 실DB에서 Task·Run·Artifact 노드와 의존 엣지 반환. 노드 선택 시 단계·도구 이력·비용·검증·산출물 표시, 의존 추가/제거(순환 차단). 의존 관계가 실행 순서를 강제(선행 미완료 시 로컬 실행 409 <code>dependency_blocked</code>, 원격 워커 선점 제외)</td>
+<td>실제 Task·Run·의존 관계·도구 이력·비용·산출물·검증 결과 노드</td>
+<td>Run↔Task 자동 연결은 task.run_id 기록 시에만 표시(실작업 실행에서 검증 필요). 선행 작업이 모두 완료되면 로컬 후속 작업은 자동 시작(원격 워커 배정 작업은 워커 선점)</td>
+</tr>
+<tr>
+<td>외부 서비스</td>
+<td>연결 정의만 존재, 실계정 0개</td>
+<td>Contacts/Gmail/Calendar/Drive/Sheets/Slack/Notion/GitHub/Hermes/로컬폴더 실검증</td>
+<td>OAuth 실연동·검증 전</td>
+</tr>
+<tr>
+<td>Nod</td>
+<td>어댑터·테스트 있음(실연동 4테스트 통과), 로컬 런타임 없음</td>
+<td>Nod 실연동</td>
+<td><code>/api/health</code> nod.ok=false, &quot;접근 키 미설정&quot;</td>
+</tr>
+<tr>
+<td>브라우저</td>
+<td>agent-browser 0.45.1 어댑터, 도구 15개 등록</td>
+<td>실제 웹 업무 대행</td>
+<td>실사이트 E2E 없음</td>
+</tr>
+<tr>
+<td>평가</td>
+<td><code>e2e-live.mjs</code> 7개, <code>e2e-security.mjs</code> 9개</td>
+<td>100개 시나리오, Nod Evals·Promptfoo</td>
+<td>미착수. AGENT_EVALUATION.md에 계획만</td>
+</tr>
+<tr>
+<td>보안</td>
+<td>safePath·승인·격리·SSRF 통과</td>
+<td>Python/Node OS 격리, MCP 신뢰 등급 등</td>
+<td>SECURITY_AUDIT.md F-1~F-8</td>
+</tr>
+<tr>
+<td>WorkMap·UI</td>
+<td>assistant-ui, 스트림 복구·훅 분리 완료</td>
+<td>UI 재작성 없이 유지</td>
+<td>유지 조건 충족</td>
+</tr>
+</tbody></table>
+<h3>미니앱 (0.6.16 갱신)</h3>
+<ul>
+<li>구현: 자연어 생성(실모델 E2E: 19요소 앱 생성, 이름만 수정 v3), get_miniapp, 상태 영속, 버전 이력·복구, 복제, REST. 테스트 105/105.</li>
+<li>Puck 시각 편집 도입(0.6.17): 속성·레이아웃 편집, 스펙 왕복 변환, 저장 시 버전 증가. 헤드리스로 선택·편집·Publish 저장 검증.</li>
+<li>미구현/미검증: 미니앱 액션의 AI 도구 등록, 외부 서비스 연결·권한, 공유, 소스 내보내기, 모바일 편집, Puck 블록 추가/삭제/드래그의 헤드리스 자동 검증.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

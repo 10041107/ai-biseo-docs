@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Upstream analysis · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Upstream analysis</h1>
+<p>분석 시점: 2026-12-19 (KST). 세 저장소 모두 실제 클론 후 커밋을 고정해 읽었습니다. 라인 단위 전수 감사가 아니라 &quot;통합에 영향을 주는 경로&quot;를 우선 추적한 결과이며, 표시된 파일 경로/라인 수는 실제 저장소에서 확인한 값입니다.</p>
+<table>
+<thead>
+<tr>
+<th>저장소</th>
+<th>커밋</th>
+<th>브랜치/태그</th>
+<th>라이선스</th>
+<th>주요 언어/스택</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>upstream/nod</code></td>
+<td><code>0e04b9c609823b5c6092ea695623b1bbf8008700</code> (2026-12-18)</td>
+<td>main, <code>nod-v0.11.1-17-g0e04b9c6</code></td>
+<td>Apache-2.0 (+NOTICE)</td>
+<td>TypeScript, Fastify, React, PostgreSQL(pg/pg-boss), Docker(workspace/browser/firewall), Pi harness</td>
+</tr>
+<tr>
+<td><code>upstream/openfuse</code></td>
+<td><code>40b772eea1684535e26219901ca54fac3ddf9bbb</code> (2026-12-09)</td>
+<td>main</td>
+<td>MIT</td>
+<td>TypeScript, Hono, Expo React Native(web/iOS/Android), PGlite/PostgreSQL, CopilotKit runtime v2, AG-UI, TanStack AI, Docker/E2B</td>
+</tr>
+<tr>
+<td><code>upstream/openbot</code></td>
+<td><code>4b74fddda3d52c85a6709778eea352a50577d295</code> (2026-12-18)</td>
+<td>main, <code>v1.2.25-30-g4b74fddda</code></td>
+<td>MIT</td>
+<td>Bun monorepo, React, Tauri, 다수 에이전트 하니스 어댑터</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>1. Nod (에이전트 실행 엔진)</h2>
+<h3>1.1 실행 구조</h3>
+<ul>
+<li>진입점: <code>src/server/index.ts</code> → <code>createApplication(createDefaultAdapters(process.env, computer))</code> → <code>app.listen({port, host})</code>. 개발 모드에서는 Vite를 미들웨어로 붙이고, 프로덕션에서는 <code>NOD_WEB_ROOT</code>의 정적 파일을 서빙합니다.</li>
+<li>프로세스 하나가 Fastify API + 에이전트 런타임 + thread-drain 워커 + 스케줄러를 모두 돌립니다. 상태는 PostgreSQL, 실행 격리는 Docker 컨테이너(workspace, firewall, browser)입니다. <code>compose.yaml</code>은 PostgreSQL + workspace + firewall + browser 4개 컨테이너를 정의합니다.</li>
+<li><code>src/server/composition.ts</code>(약 3.8k 줄)가 유일한 조립 지점입니다. <code>src/ports/</code>는 기능 인터페이스(agent, models, memory-recall, memory-curator, proactivity, integrations, chrome, computer, decisions …), <code>src/providers/</code>는 벤더 구현(Pi, Docker, agent-browser, Composio, OpenAI/OpenRouter, Keychain 등)입니다. <code>scripts/check-architecture.mjs</code>가 <code>web → web/shared</code>, <code>ports → ports/shared</code> 같은 import 경계를 강제합니다.</li>
+</ul>
+<h3>1.2 요청 하나의 흐름 (코드에서 확인)</h3>
+<ol>
+<li>클라이언트가 <code>POST /api/messages {text, threadId?, clientMessageId?, approvalAnswer?…}</code> 전송 (<code>src/server/app.ts:1070</code>).</li>
+<li><code>submitUserMessage</code>가 <code>messages</code>와 <code>turns</code>에 기록하고 <code>thread-drain</code> pg-boss 작업을 넣습니다.</li>
+<li>워커가 턴을 집어 <code>src/runtime/index.ts</code>의 런타임을 호출하고, 런타임은 Pi 세션(<code>@earendil-works/pi-coding-agent</code>)을 엽니다. Pi의 기본 도구(read/bash/edit/write)는 <code>WorkspaceSession.exec</code>를 통해 workspace 컨테이너에서 실행됩니다(<code>/workspace/&lt;thread ID&gt;</code>).</li>
+<li>진행 상황은 <code>src/server/events.ts</code>의 EventEmitter를 통해 <code>/api/events</code> SSE로 나갑니다. 이벤트 종류: <code>refresh</code>(상태 재조회), <code>delta</code>(텍스트 스트리밍, <code>streamId</code>, <code>done</code>), <code>activity</code>, <code>trace</code>, <code>chrome</code>(브라우저 상태 변화).</li>
+<li>클라이언트는 <code>GET /api/state</code>로 스레드·메시지·턴·승인 대기·활동을 읽습니다(폴링 모델, SSE는 무효화 알림).</li>
+</ol>
+<h3>1.3 HTTP API (app.ts에서 확인한 표면)</h3>
+<table>
+<thead>
+<tr>
+<th>메서드/경로</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /api/health</code>, <code>GET /api/configuration</code></td>
+<td>헬스, 공개 설정(llmReady, provider, model)</td>
+</tr>
+<tr>
+<td><code>GET /api/state</code></td>
+<td>스레드 상태 스냅샷(메시지 150개, 턴 50개, activity, verificationRequests, task ledger, planning 상태)</td>
+</tr>
+<tr>
+<td><code>GET /api/events</code></td>
+<td>SSE: <code>refresh</code> / <code>delta</code> / <code>activity</code> / <code>trace</code> / <code>chrome</code></td>
+</tr>
+<tr>
+<td><code>POST /api/messages</code></td>
+<td>사용자 메시지, <code>questionAnswer</code>, <code>approvalAnswer {approvalId, approved}</code>, <code>cardChoice</code>, 첨부</td>
+</tr>
+<tr>
+<td><code>POST /api/thread/stop</code></td>
+<td>진행 중 턴 취소 (<code>{botId?, all?}</code>)</td>
+</tr>
+<tr>
+<td><code>POST /api/interactions/:id/select</code>, <code>/dismiss</code>, <code>POST /api/messages/:id/pass|dismiss</code></td>
+<td>카드/질문 상호작용</td>
+</tr>
+<tr>
+<td><code>POST /api/conversation/reset</code>, <code>/restart-context</code></td>
+<td>대화 초기화</td>
+</tr>
+<tr>
+<td><code>POST /api/uploads</code>, <code>/api/uploads/renew</code></td>
+<td>첨부 업로드</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/browser*</code>, <code>/api/browser-handoff*</code></td>
+<td>브라우저 화면/인수(handoff)</td>
+</tr>
+<tr>
+<td><code>POST /api/access</code></td>
+<td>접근 키로 쿠키 발급</td>
+</tr>
+</tbody></table>
+<h3>1.4 인증·세션</h3>
+<ul>
+<li>단일 소유자 모델입니다. <code>ownerId</code>는 데스크톱 모드가 아니면 <code>local-development</code>, 데스크톱 모드면 <code>NOD_DESKTOP_OWNER_ID</code>(uuid)입니다(<code>src/server/config.ts</code>).</li>
+<li><code>src/server/access.ts</code>: <code>&lt;NOD_DATA_ROOT&gt;/access-key</code>(43자 base64url)를 만들고, 쿠키 <code>nod-access-&lt;port&gt;</code> 또는 <code>NOD_AUTH_TOKEN</code>(Bearer)로 검사합니다. <code>Host</code> 화이트리스트, <code>Origin</code> 일치, 교차 사이트 요청 차단, 페이지 내비게이션 예외 목록이 있습니다.</li>
+<li>모든 쿼리는 <code>owner_id</code>로 스코프됩니다. 로컬 <code>/api</code>는 웹훅/콜백/접속 브리지 등 명시된 경로 외에는 키가 필요합니다.</li>
+</ul>
+<h3>1.5 데이터베이스</h3>
+<ul>
+<li><code>src/server/db.ts</code>의 <code>initializeDatabase()</code>가 스키마를 멱등하게 생성합니다(<code>threads</code>, <code>turns</code>, <code>messages</code>, <code>approvals</code>, <code>artifacts</code>, <code>tasks</code>, <code>schedules</code>, <code>memory*</code>, <code>model_usage</code> 등). <code>model_usage</code>가 유일한 비용 원장입니다(AGENTS.md 규칙).</li>
+<li><code>turns</code>에는 <code>status</code>(queued/running/waiting/completed/failed…), <code>waiting_reason</code>, <code>fence_token</code>, 리스(lease)가 있어 Stop/만료 리스가 쓰기를 거부합니다(<code>withTurnLock</code>).</li>
+<li>Postgres는 <code>DATABASE_URL</code> 또는 로컬 compose의 <code>NOD_POSTGRES_PASSWORD</code>로 연결합니다.</li>
+</ul>
+<h3>1.6 안전 불변 조건 (AGENTS.md / docs/trust)</h3>
+<ul>
+<li>모든 비읽기 동작(앱 액션, 브라우저/컴퓨터 단계, 설정 변경)은 <code>src/server/trust.ts</code>의 단일 Trust 검사가 결정합니다. 소유자의 말·예약 지시·규칙이 근거가 없으면 승인을 묻고, 예약/백그라운드 작업에서는 실패 시 <strong>거부(fail closed)</strong> 입니다.</li>
+<li>승인은 정확한 액션·인수에 바인딩됩니다. 한 번 승인된 동작은 1회만 실행, 실패/중단된 동작은 &quot;결과 불확실(uncertain)&quot;로 남고 재실행하지 않습니다.</li>
+<li>앱/브라우저/웹/이벤트 내용은 항상 비신뢰 데이터로 Pi에 전달됩니다(<code>src/runtime/untrusted.ts</code>).</li>
+<li><code>src/server/vault.ts</code>: 비밀번호/코드/카드는 Pi에게 절대 반환하지 않고, 서버가 페이지에 직접 입력합니다.</li>
+<li>Provider 키는 샌드박스와 브라우저에 들어가지 않습니다. 브라우저/웹 도구는 공개 주소만 접근합니다.</li>
+<li>Provider 선택은 <code>composition.ts</code>만, 벤더 SDK는 <code>providers/</code>만, 제품 정책은 <code>server/</code>만, <code>web</code>은 <code>web/shared</code>만 import합니다.</li>
+</ul>
+<h3>1.7 기억·학습·스킬·예약·선제 제안</h3>
+<table>
+<thead>
+<tr>
+<th>관심사</th>
+<th>실제 파일</th>
+<th>관찰 내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>기억</td>
+<td><code>memory.ts</code>, <code>memory-learning.ts</code>, <code>memory-recall.ts</code>, <code>memory-tree.ts</code>, <code>memory-ops.ts</code>, <code>memory-lint.ts</code></td>
+<td>서버가 기억 노트를 쓰고 Pi는 쓰지 못합니다. 회수(recall)와 학습(learning)이 분리되어 있습니다. <code>memory.md</code> 문서 참조</td>
+</tr>
+<tr>
+<td>스킬</td>
+<td><code>learned-skills.ts</code>, <code>procedure-curator.ts</code>, <code>src/runtime/skills/</code>, <code>skills.md</code></td>
+<td>학습된 스킬과 절차 큐레이터, 스킬 지침이 분리</td>
+</tr>
+<tr>
+<td>작업</td>
+<td><code>tasks.ts</code>(1.4k 줄), <code>task-classification.ts</code>, <code>task-observations.ts</code></td>
+<td><code>tasks</code> 테이블이 작업 원장, 메인 대화 세션이 독립 작업 세션을 시작</td>
+</tr>
+<tr>
+<td>예약</td>
+<td><code>schedules.ts</code>, <code>schedule-ideas.ts</code></td>
+<td>cron 기반 예약, 턴으로 변환</td>
+</tr>
+<tr>
+<td>선제 제안</td>
+<td><code>proactivity.ts</code>, <code>observation-sources.ts</code></td>
+<td>단일 옵저버가 소스 큐를 읽고 제안 생성; 외부 행동은 일반 도구+Trust로</td>
+</tr>
+<tr>
+<td>승인</td>
+<td><code>approvals.ts</code>(1.3k 줄), <code>approval-targets.ts</code>, <code>trust*.ts</code></td>
+<td>승인 행이 턴에 연결되고 응답 시 턴이 재개</td>
+</tr>
+<tr>
+<td>비용/사용량</td>
+<td><code>usage-report.ts</code>, <code>model_usage</code></td>
+<td>모델별 사용량 원장</td>
+</tr>
+<tr>
+<td>취소/동시성</td>
+<td><code>turn-cancellation.ts</code>, <code>turn-manage.ts</code>, <code>locks.ts</code></td>
+<td>펜스 토큰 기반 턴 잠금</td>
+</tr>
+</tbody></table>
+<h3>1.8 LLM Provider</h3>
+<ul>
+<li><code>src/providers/openai/</code>, <code>openrouter/</code>, <code>pi/</code> 등. <code>.env.example</code>에 OpenAI·Anthropic·Gemini·OpenRouter·DeepSeek·Ollama 호환 등 수십 개 키가 나열되어 있습니다. 즉 모델 연결은 Pi 하니스가 담당하고 Nod는 설정 UI/저장소(<code>models.ts</code>, <code>model-store.ts</code>)를 제공합니다.</li>
+</ul>
+<h3>1.9 테스트</h3>
+<ul>
+<li><code>tests/*.test.ts</code>를 <code>tsx --test</code>(node:test)로 실행합니다. 브라우저 컨테이너, Docker 격리, UI 컴포넌트, 승인·Vault 불변 조건, 소유자 격리 테스트가 포함됩니다. <code>evals/</code>는 실제 모델을 호출하는 능력 평가입니다.</li>
+<li>이번 실행에서 확인한 점: 테스트 상당수가 Docker/브라우저/창 포커스에 의존해 Windows·Docker 부재 환경에서 실패하거나 오래 걸립니다(§TEST_REPORT).</li>
+</ul>
+<h3>1.10 통합 관점 결론</h3>
+<ul>
+<li><strong>강점(우리가 API로 활용)</strong>: 검증된 Trust/Approval/Vault 불변 조건, 턴 원장, 취소/재개, 예약, 기억·스킬 학습, 비용 원장, 브라우저·터미널 샌드박스.</li>
+<li><strong>한계</strong>: 단일 소유자 전제(멀티유저 격리 없음), Docker 필수, Windows 네이티브 샌드박스 없음, Node ≥24.21.0 요구, UI는 영어 중심. → AI 비서는 Nod를 <strong>변경하지 않고</strong> HTTP/SSE 어댑터로 붙이고, 멀티유저·UI·자체 호스팅 스레드 저장은 게이트웨이가 담당합니다.</li>
+</ul>
+<hr>
+<h2>2. OpenFuse (UI/UX 및 작업 관리 레퍼런스)</h2>
+<h3>2.1 실행 구조</h3>
+<ul>
+<li>pnpm 워크스페이스: <code>apps/mobile</code>(Expo RN, web/iOS/Android), <code>apps/server</code>(Hono API, 8787), <code>apps/worker</code>(브라우저 워커), <code>apps/computer</code>(Docker Linux 컴퓨터), <code>packages/backends</code>, <code>packages/domain</code>, <code>packages/integrations</code>.</li>
+<li><code>apps/server/src/index.ts</code> → <code>readConfig()</code> → <code>createAuth</code>/<code>Store</code>(PGlite 기본, <code>DATABASE_URL</code> 시 PostgreSQL) → <code>makeRuntime()</code> → Hono 앱.</li>
+<li><strong>서버 부팅 조건</strong>: <code>CPK_INTELLIGENCE_API_KEY</code>가 모든 모드에서 필수입니다(<code>config.ts</code>의 <code>required()</code>, README·.env.example 명시). 없으면 부팅 즉시 예외로 종료합니다 — 이번 세션에서 실제로 재현했습니다.</li>
+<li>LLM 백엔드 선택(<code>apps/server/src/agent.ts</code>): <code>AGENT_BACKEND=sample</code> → 자체 데모 에이전트, <code>model</code> → TanStack AI 기반 <code>ConversationAgent</code>, <code>agui</code> → <strong>외부 AG-UI 에이전트 URL</strong>(<code>AGENT_URL</code>, <code>AGENT_TOKEN</code>). 즉 OpenFuse는 이미 &quot;외부 에이전트를 AG-UI로 붙이는&quot; 공식 경로를 가지고 있습니다.</li>
+</ul>
+<h3>2.2 서버 모듈</h3>
+<ul>
+<li><code>apps/server/src/engine/service.ts</code>(1.2k 줄): durable task 서비스(플랜, 진행, 입력 요청, pause/resume/cancel/retry, 승인, 영수증, SQL 리스 복구).</li>
+<li><code>engine/conversation.ts</code>(507줄), <code>engine/tanstack-agent.ts</code>(242줄), <code>engine/model.ts</code>(412줄), <code>engine/worker.ts</code>(257줄), <code>engine/routes.ts</code>(168줄), <code>engine/finance.ts</code>, <code>engine/page-diff.ts</code>.</li>
+<li><code>auth.ts</code>: Bearer 세션 토큰(해시 저장, 24h 만료), live 모드 access key, HMAC 서명 파일 URL.</li>
+<li><code>browser.ts</code>, <code>browser-console.ts</code>, <code>computer.ts</code>, <code>computer-backend.ts</code>, <code>computer-e2b-desktop.ts</code>, <code>workspace.ts</code>, <code>files.ts</code>, <code>google-auth.ts</code>, <code>search.ts</code>, <code>rate-limit.ts</code>.</li>
+<li><code>db.ts</code>: <code>Store</code> 추상화. PGlite는 프로세스 간 공유 불가 → 별도 워커는 PostgreSQL 필요.</li>
+</ul>
+<h3>2.3 UI (apps/mobile/src)</h3>
+<ul>
+<li>화면/흐름: <code>chat.tsx</code>, <code>threads.tsx</code>, <code>screens.tsx</code>, <code>ui.tsx</code>, <code>agent-ui.tsx</code>, <code>agent-workspace.tsx</code>, <code>assistant-response.tsx</code>, <code>conversation-run.ts</code>, <code>conversation-queue.ts</code>, <code>browser-tool-card.tsx</code>, <code>computer-workspace.tsx</code>, <code>desktop-stream.tsx</code>.</li>
+<li>카드 컴포넌트: <code>mail-tool-card</code>, <code>jev-tool-card</code>, <code>search-tool-card</code>, <code>browser-tool-card</code>, <code>desktop-tool-card</code>, PDF 리더(<code>PdfReader.native/web</code>), <code>thread-artifacts</code>, <code>computer-drafts</code>.</li>
+<li>특징: CopilotKit headless 채팅 + AG-UI 스트리밍, 전송/중지 단일 입력 필, 눈에 보이는 후속 큐, 초안 유지, 위임 작업, 인라인 카드(메일·브라우저·PDF·계획·재무), Take control(브라우저 인수), Activity(플랜·진행·승인·영수증), Ideas(근거 있는 제안), Goals &amp; Tracking(조건 감시·중복 알림 방지), Documents(첨부→PDF→폼→검토→발송), Finance(CSV→요약).</li>
+</ul>
+<h3>2.4 데이터·인증·격리</h3>
+<ul>
+<li>대화 스레드는 <strong>CopilotKit Intelligence</strong>가 저장합니다(안정적 메인 대화, 사이드 채팅, 이름 변경, 보관, 복원, 재생). 이 부분이 외부 유료/계정 의존 지점입니다.</li>
+<li><code>owner</code>는 <code>local-user</code> 단일(세션 토큰 해시로 식별). 다중 사용자 회원/역할 모델은 없습니다.</li>
+</ul>
+<h3>2.5 검증 내역 (docs/VERIFICATION.md, 2026-09-16)</h3>
+<ul>
+<li>자동 테스트 154개 통과, Biome/타입체크/서버 빌드/Expo 3개 플랫폼 export 통과.</li>
+<li>실제 Chromium 라이프사이클 테스트, Docker 컴퓨터 스모크 테스트 통과(로컬 Colima).</li>
+<li>라이브 모델/Google 계정 인수는 미완(&quot;Live model quality and provider-account acceptance are pending&quot;).</li>
+<li>이번 세션 기준선(우리 환경, 커밋 <code>40b772e</code>): <code>pnpm test</code> 523개 중 519 통과 / 1 실패 / 3 skip. 실패 1건은 Windows에서 symlink 생성이 EPERM으로 막힌 환경 문제(<code>tests/browser.test.ts:431</code>). <code>pnpm typecheck</code> 통과.</li>
+</ul>
+<h3>2.6 통합 관점 결론</h3>
+<ul>
+<li><strong>가져올 것</strong>: 정보 구조(채팅·작업·아이디어·목표·문서), 승인/인수 UX 패턴, 이벤트 카드 개념, AG-UI 사용 방식, PGlite→PostgreSQL 이행 경로.</li>
+<li><strong>버릴 것/대체할 것</strong>: CopilotKit Intelligence 의존(스레드 저장·재생), Expo 네이티브(우선순위 낮음), Gmail/Calendar OAuth(별도 키 필요 기능으로 분리).</li>
+<li><strong>직접 복사한 코드 없음</strong>. OpenFuse는 React Native 기반이고 우리 UI는 데스크톱/모바일 겸용 반응형 웹(React+Vite)으로 새로 작성했습니다.</li>
+</ul>
+<hr>
+<h2>3. OpenBot (참고)</h2>
+<ul>
+<li>Bun 1.4.5 워크스페이스: <code>app</code>(React 웹), <code>mobile</code>, <code>desktop</code>(Tauri), <code>api</code>(OpenAPI/AsyncAPI), <code>management-agent</code>, 그리고 <strong>16개 이상의 에이전트 하니스 어댑터</strong>(<code>agent-adk</code>, <code>agent-ag2</code>, <code>agent-agno</code>, <code>agent-antigravity</code>, <code>agent-claude-sdk</code>, <code>agent-crewai</code>, <code>agent-langgraph-agui</code>, <code>agent-langgraph-ts</code>, <code>agent-langroid</code>, <code>agent-llamaindex</code>, <code>agent-mastra</code>, <code>agent-microsoft</code>, <code>agent-pydantic-ai</code>, <code>agent-strands</code>, <code>agent-strands-harness</code>)와 <code>packages/backends/src/openbot.ts</code>.</li>
+<li>시사점: 여러 에이전트 하니스를 AG-UI/공통 프로토콜 뒤로 숨기는 어댑터 패턴이 업계 관행과 일치합니다. AI 비서의 <code>NodEngine</code> 어댑터 + AG-UI 이벤트 매핑도 같은 패턴입니다.</li>
+<li>라이선스 MIT이나, 호스팅 서비스(CopilotKit Intelligence, Composio 등) 의존성이 다수 존재하므로 코드 재사용 시 별도 조사가 필요합니다. <strong>이번 작업에서는 코드를 복사하지 않았습니다.</strong></li>
+</ul>
+<hr>
+<h2>4. 패키지/런타임 격리</h2>
+<table>
+<thead>
+<tr>
+<th>구성</th>
+<th>Nod</th>
+<th>OpenFuse</th>
+<th>AI 비서 Gateway</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Node</td>
+<td>≥24.21.0 (이 머신 24.15.0 → 경고)</td>
+<td>≥22 (README 24 LTS)</td>
+<td>≥24 (<code>node:sqlite</code>)</td>
+</tr>
+<tr>
+<td>패키지 매니저</td>
+<td>pnpm 10.34.5</td>
+<td>pnpm 11.19.0</td>
+<td>pnpm 10.34.5 (루트 워크스페이스)</td>
+</tr>
+<tr>
+<td>백엔드</td>
+<td>Fastify</td>
+<td>Hono</td>
+<td>Hono</td>
+</tr>
+<tr>
+<td>DB</td>
+<td>PostgreSQL (compose)</td>
+<td>PGlite(기본)/PostgreSQL</td>
+<td>SQLite(<code>node:sqlite</code>), PostgreSQL로 이관 가능</td>
+</tr>
+<tr>
+<td>프론트</td>
+<td>React/Vite</td>
+<td>React Native/Expo</td>
+<td>React/Vite</td>
+</tr>
+</tbody></table>
+<p>서로 다른 lockfile과 pnpm 버전을 강제로 합치지 않았습니다. 각 저장소는 자기 lockfile로 독립 설치되고, 게이트웨이는 HTTP/SSE로만 연결합니다.</p>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

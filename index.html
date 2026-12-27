@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>홈 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link active" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    
+<section class="hero">
+  <div class="hero-badge">✦ 자체 호스팅 개인 AI 비서</div>
+  <h1>AI 비서</h1>
+  <p class="lead">자연어로 시키면 직접 처리하고, 기억하고, 학습하고, 검증하는 개인 AI 비서.
+  Hono 기반 게이트웨이와 React 웹 UI, 단일 Windows 실행파일(exe)로 배포합니다.</p>
+  <div class="cards">
+    <a class="card" href="guide.html"><b>시작 가이드</b><span>설치·실행·자동 시작·환경 변수</span></a>
+    <a class="card" href="integrations.html"><b>연동 (서비스·API)</b><span>서비스 42종 + API 14종, 암호화 저장</span></a>
+    <a class="card" href="architecture.html"><b>아키텍처</b><span>게이트웨이·도구·오케스트레이션 구조</span></a>
+    <a class="card" href="api_spec.html"><b>API 명세</b><span>REST·SSE 엔드포인트</span></a>
+    <a class="card" href="exe_build.html"><b>exe 빌드·배포</b><span>Node SEA 단일 실행파일</span></a>
+    <a class="card" href="all-docs.html"><b>전체 문서</b><span>docs/ 모든 문서 색인</span></a>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>56</b><span>연동 서비스 (서비스 42 · API 14)</span></div>
+    <div class="stat"><b>56</b><span>등록 도구 (/api/health 기준)</span></div>
+    <div class="stat"><b>107.7MB</b><span>단일 exe 크기 (Node SEA)</span></div>
+    <div class="stat"><b>3슬롯</b><span>백그라운드 동시 실행 + 대화 전용 슬롯</span></div>
+  </div>
+  <h2>화면 미리보기</h2>
+  <div class="shots"><img src="screenshots/ai-biseo-service.png" alt="ai-biseo-service.png" loading="lazy" /><img src="screenshots/ai-biseo-api.png" alt="ai-biseo-api.png" loading="lazy" /><img src="screenshots/01-home-desktop.png" alt="01-home-desktop.png" loading="lazy" /><img src="screenshots/02-chat-desktop.png" alt="02-chat-desktop.png" loading="lazy" /><img src="screenshots/03-tasks-desktop.png" alt="03-tasks-desktop.png" loading="lazy" /><img src="screenshots/26-projects.png" alt="26-projects.png" loading="lazy" /></div>
+  <h2>바로가기</h2>
+  <div class="cards">
+    <a class="card" href="readme.html"><b>README</b><span>프로젝트 개요와 빠른 시작</span></a>
+    <a class="card" href="changelog.html"><b>변경 이력</b><span>버전별 변경 사항</span></a>
+    <a class="card" href="known_issues.html"><b>알려진 이슈</b><span>미구현·제약 사항</span></a>
+    <a class="card" href="security.html"><b>보안</b><span>정책·비밀값 취급</span></a>
+  </div>
+</section>
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

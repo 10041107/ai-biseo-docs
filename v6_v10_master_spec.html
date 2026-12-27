@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 비서 V6~V10 고도화 개발 지시서 — 통합 개정본 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>AI 비서 V6~V10 고도화 개발 지시서 — 통합 개정본</h1>
+<p>기준일 2026-12-23 · 저장소 <code>ai-biseo</code> <code>main</code> · 지침: 첨부 지시서 2종(V6~V10 고도화 지시서 + Foreground/Background Agent 아키텍처)을 하나로 통합하고, §1을 실제 코드 실측으로 다시 썼다.</p>
+<blockquote>
+<p>기존 Hono + React + SQLite 구조를 유지한다. 전체 재개발·오픈소스 무작정 병합 금지.
+&quot;기존 단일 실행 구조를 그대로 둔 상태에서 단순히 동시 호출 수만 늘리는 방식은 쓰지 않는다.&quot;
+&quot;로컬 비격리 코드 실행으로 보안 정책을 우회하지 않는다.&quot;
+외부 프로그램(OpenClaw·Hermes)에만 의존하지 않고 BISEO 자체 백그라운드 엔진을 먼저 만든 뒤 두 프로그램은 선택형 실행기로 쓴다.</p>
+</blockquote>
+<hr>
+<h2>1. 기존 구조 실측 분석 (구 §1 대체 — 코드 기준)</h2>
+<h3>1.1 대화 → 실행 흐름</h3>
+<ul>
+<li><code>server.ts</code> <code>POST /api/threads/:id/messages</code> 가 <code>dispatchRun()</code> 을 호출하고, <code>dispatchRun</code> 은 <code>chooseEngine</code>(builtin·mock / openclaw / nod / auto)으로 엔진을 고른 뒤 <code>startBuiltinRun</code>·<code>startOpenclawRun</code>·<code>startNodRun</code> 중 하나를 <code>void</code> 로 띄운다. 실행 단위는 <code>runs</code> 1행 + <code>run_events(run_id, seq)</code> 이벤트 로그.</li>
+<li>프론트엔드는 <code>/api/runs/:id/events</code> 를 받아 AG-UI 호환 SSE를 소비한다.</li>
+</ul>
+<h3>1.2 대화당 단일 활성 run 강제(실재) — 제거 대상</h3>
+<ul>
+<li><code>server.ts</code> 메시지 핸들러: <code>SELECT id FROM runs WHERE thread_id=? AND status IN (&#39;running&#39;,&#39;queued&#39;) LIMIT 1</code> 이 있으면 새 메시지를 <code>pending_messages</code> 에 적재하고 202 <code>{queued:true}</code> 반환(최대 5개). 즉 대화방 하나에 실행이 1개만 돌고 나머지는 직렬 대기.</li>
+<li><code>drainPendingMessages()</code>(구 <code>server.ts</code> 말단)가 <code>pending_messages ORDER BY created_at LIMIT 20</code> 을 돌며 같은 thread에 활성 run이 있으면 <code>continue</code> — 1.5초 <code>queueTimer</code> 로 폴링.</li>
+<li><code>status-replies.ts</code> <code>describeActiveRun(threadId)</code> 도 단일 run을 전제로 &quot;작업이 끝나면 순서대로 실행됩니다&quot; 문구를 만든다.</li>
+</ul>
+<h3>1.3 전역 실행 잠금·단일 AbortController(실재)</h3>
+<ul>
+<li><code>runtime.ts</code> <code>export const activeRuns = new Map&lt;string, AbortController&gt;()</code>(runId 키), <code>activeRunData</code> Map. <code>cancelRun(runId, userId, isAdmin)</code> 이 <code>controller.abort()</code> 후 <code>approvals</code>·<code>connection_requests</code> 를 run_id 기준 일괄 <code>cancelled</code>. <code>start()</code> 에 60초 주기 <code>activeRuns</code> 정리 타이머.</li>
+</ul>
+<h3>1.4 SSE 구조(실재)</h3>
+<ul>
+<li><code>agui.ts</code> <code>sseFromRun(runId, lastEventId, signal)</code>: <strong>run 단위</strong> 스트림만 있다. <code>id: &lt;seq&gt;</code>, RUN_FINISHED/RUN_ERROR 에서 종료, 15초 keepalive, <code>replayRun</code> 으로 새로고침 재생. <strong>사용자 전체 작업 스트림(<code>/api/events/stream</code>)은 없다.</strong></li>
+</ul>
+<h3>1.5 재시작·복구(실재)</h3>
+<ul>
+<li><code>recoverRuns()</code>: <code>running</code>/<code>queued</code> 중 <code>activeRuns</code> 에 없는 run을 <code>interrupted</code> + &quot;서버가 재시작되어 작업이 중단되었습니다.&quot; 로 표시, <code>emitRecovery</code> 가 <code>RUN_ERROR code=server_restart</code>. <strong>체크포인트 기반 자동 재개는 없다.</strong></li>
+</ul>
+<h3>1.6 이미 있는 백그라운드 기반(중복 생성 금지, 확장 대상)</h3>
+<ul>
+<li><code>tasks</code>(상태 13종 <code>QUEUED/RUNNING/WAITING_INPUT/WAITING_APPROVAL/PAUSED/VERIFYING/RETRY_WAIT/COMPLETED/FAILED/CANCELLED/INTERRUPTED/UNKNOWN_OUTCOME/BLOCKED</code> + <code>claimed_by·lease_expires_at·heartbeat_at·attempts·target_worker·run_id·thread_id·version</code>), <code>task_items</code>(API <code>/steps</code>), <code>task_checkpoints</code>, <code>task_dependencies</code>, <code>task_requirements</code>(버전 관리 = 추가 지시 저장소), <code>workers</code>(토큰 SHA-256, <code>WORKER_ONLINE_MS=90s</code>, <code>LEASE_MS=30s</code>, 원자적 <code>claimTask</code>, heartbeat, report), <code>sandbox_jobs</code>, <code>tool_executions</code>, <code>pending_messages</code>.</li>
+<li><code>tasks.ts</code> 상태 머신 <code>transitionTask</code> + <code>canTransition</code>(감사·체크포인트 기록). <code>startTaskExecution</code> 이 조건부 UPDATE로 원자적 선점 후 대화와 분리된 스레드에서 <code>dispatchRun</code>.</li>
+<li><code>tickTasks()</code>: run 상태를 Task 로 반영, heartbeat/lease 갱신, 만료 lease 회수, 의존 후속 자동 시작.</li>
+<li><code>subagent.ts</code>/<code>agent-roles.ts</code>: 8역할(읽기 전용 safe 도구), <code>delegate_parallel</code> — <strong>부모가 결과를 기다리는 구조</strong>(설계서가 지적한 한계와 일치).</li>
+<li><code>intent.ts</code>: <code>greeting|connection|report|contact_search|email|calendar|service_search|schedule|memory|browser|miniapp|general</code> 정규식 분류. <strong>작업 제어 의도(NEW_TASK/TASK_UPDATE/…) 없음.</strong></li>
+<li><code>autonomy.ts</code>: 모드 FAST/CONVERSATION/TASK/GOAL/PROACTIVE/REFLECTION, <code>stepBudgetForMode</code>.</li>
+</ul>
+<h3>1.7 결론 — 바꿔야 할 것과 유지할 것</h3>
+<table>
+<thead>
+<tr>
+<th>유지(확장)</th>
+<th>제거·대체</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tasks</code> 상태 머신·lease·heartbeat·checkpoint·의존성·requirements 버전</td>
+<td><code>pending_messages</code> 직렬 대기열(메시지 핸들러의 대기 분기)</td>
+</tr>
+<tr>
+<td><code>runs</code>/<code>run_events</code>/<code>approvals</code>/<code>usage</code>, AG-UI <code>sseFromRun</code></td>
+<td>&quot;대화당 run 1개&quot; 가정</td>
+</tr>
+<tr>
+<td><code>workers</code>·원격 워커·<code>sandbox_jobs</code></td>
+<td>run 단위로만 존재하는 이벤트 스트림(전역 스트림 추가)</td>
+</tr>
+<tr>
+<td><code>subagent</code> 역할·병렬(읽기 전용)</td>
+<td>부모가 결과를 기다리는 위임 구조</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>2. 아키텍처 — 4계층</h2>
+<table>
+<thead>
+<tr>
+<th>계층</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Foreground Agent</td>
+<td>실시간 사용자 대화, 의도 파악·분류, 새 작업 접수, 기존 작업 제어. 장시간 업무로 차단되지 않는다.</td>
+</tr>
+<tr>
+<td>Background Agent (Worker)</td>
+<td>장시간 독립 업무 수행. 작업별 독립 컨텍스트·작업공간·실행 환경.</td>
+</tr>
+<tr>
+<td>Task Orchestrator</td>
+<td>작업 배정, 상태, 동시 슬롯, 우선순위, 복구, 의존성.</td>
+</tr>
+<tr>
+<td>Event Bus + SQLite</td>
+<td>진행 상황·완료·승인 요청·체크포인트를 영속하고 스트리밍.</td>
+</tr>
+</tbody></table>
+<p>식별자 분리: <code>userId</code> · <code>threadId</code>(대화방) · <code>turnId</code> · <code>taskId</code>(독립 업무) · <code>runId</code>(업무의 개별 실행) · <code>workerId</code> · <code>sandboxId</code> · <code>browserSessionId</code> · <code>workspaceId</code>.</p>
+<pre><code>Thread: main-conversation
+ ├ Turn 001: 나라장터 분석 요청 → Task A → Run A-001 / Agent A / Browser A / Workspace A
+ ├ Turn 002: 내일 일정 확인   → Task B → Run B-001 / Agent B
+ ├ Turn 003: 일상 대화        → Foreground Response (run, 슬롯 미점유)
+ └ Turn 004: 홈페이지 수정    → Task C → Run C-001 / Sandbox C / Workspace C
+</code></pre>
+<hr>
+<h2>3. 메시지 의도 분류 (결정적 라우터)</h2>
+<table>
+<thead>
+<tr>
+<th>사용자 메시지 예</th>
+<th>분류</th>
+<th>처리</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>오늘 날씨 어때?</td>
+<td>CHAT</td>
+<td>포그라운드 즉시 응답(백그라운드 슬롯 미점유)</td>
+</tr>
+<tr>
+<td>홈페이지도 수정해줘</td>
+<td>NEW_TASK</td>
+<td>독립 백그라운드 작업 등록 후 즉시 taskId 반환</td>
+</tr>
+<tr>
+<td>아까 작업 어떻게 됐어?</td>
+<td>TASK_STATUS</td>
+<td>규칙 기반 즉답</td>
+</tr>
+<tr>
+<td>거기에 표도 추가해줘</td>
+<td>TASK_UPDATE</td>
+<td>참조 작업에 추가 지시(Command Inbox)</td>
+</tr>
+<tr>
+<td>첫 번째 작업은 그만해</td>
+<td>TASK_CANCEL</td>
+<td>참조 작업만 취소(다른 작업 무영향)</td>
+</tr>
+<tr>
+<td>두 번째 작업부터 처리해</td>
+<td>TASK_PRIORITY</td>
+<td>우선순위 조정</td>
+</tr>
+<tr>
+<td>그 작업 끝나면 메일 보내줘</td>
+<td>DEPENDENT_TASK</td>
+<td>선행 작업과 의존 연결</td>
+</tr>
+<tr>
+<td>두 결과를 합쳐서 보고서 만들어줘</td>
+<td>MERGE_TASKS</td>
+<td>복수 작업 결과 활용</td>
+</tr>
+<tr>
+<td>아까 요청한 거 승인할게</td>
+<td>TASK_APPROVAL</td>
+<td>특정 승인 대상 확인 후 처리</td>
+</tr>
+</tbody></table>
+<ul>
+<li>참조 해석(Task Reference Resolver): &quot;첫/두/세 번째 작업&quot;, &quot;그/아까/방금/거기에&quot; → 사용자의 활성 작업에 매핑. 제목 단독 언급은 참조가 아니라 새 작업으로 본다.</li>
+<li>적용 범위: 대화방에 활성 run이 있을 때(기존에 직렬화되던 경로). 활성 run이 없으면 지금처럼 즉시 실행(차단 요인 없음).</li>
+</ul>
+<hr>
+<h2>4. Background Task Orchestrator</h2>
+<ul>
+<li>작업 등록·실행·일시 중지·재개·취소·우선순위 변경·실패 복구·의존성 관리.</li>
+<li>영속 큐 = 기존 <code>tasks</code> 테이블 재사용. SQLite + 체크포인트. heartbeat·lease 는 <code>workers.ts</code>/<code>tickTasks</code> 것 사용.</li>
+<li><code>pumpBackgroundQueue()</code>: 여유 슬롯만큼 <code>QUEUED</code>(또는 INTERRUPTED/FAILED/RETRY_WAIT) 로컬 작업을 <code>priority DESC, created_at ASC</code> 로 발송. 단일 비행. 선점은 <code>startTaskExecution</code> 의 조건부 UPDATE 로 원자적.</li>
+<li>OpenClaw <code>sessions_spawn</code>·Hermes 독립 하위 에이전트 구조를 참고하되, <strong>BISEO 내장 엔진으로 실행</strong>(외부 엔진은 선택형).</li>
+</ul>
+<h2>5. 실행 환경·컨텍스트 격리</h2>
+<ul>
+<li>각 작업에 독립 대화 컨텍스트·파일 작업공간.</li>
+<li>브라우저 작업: 독립 <code>BrowserContext</code> 또는 별도 격리 브라우저.</li>
+<li>코드 작업: 독립 Git worktree + 격리 실행기(<code>sandbox_jobs</code>, Docker/local 샌드박스 정책 유지).</li>
+<li>작업 간 도구 호출·임시 파일·브라우저 상태·토큰 예산 비혼입. 로컬 비격리로 보안 정책 우회 금지.</li>
+</ul>
+<h2>6. 실행 중 추가 지시 (Command Inbox)</h2>
+<ul>
+<li><code>addTaskRequirement</code> 로 버전 증가 + <code>steerRun</code> 으로 실행 중 run 문맥에 주입, <code>task_commands</code> 에 명령 이력.</li>
+<li>안전한 체크포인트에서 반영, 필요 시 계획 수정. 특정 작업에만 취소·승인·우선순위 적용.</li>
+</ul>
+<h2>7. UI·이벤트</h2>
+<p>권장 API:</p>
+<table>
+<thead>
+<tr>
+<th>API</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>POST /api/threads/:id/messages</td>
+<td>새 메시지(라우팅 후 200 run / 202 taskId / 규칙 응답)</td>
+</tr>
+<tr>
+<td>GET /api/events/stream</td>
+<td>사용자 전체 작업 이벤트(SSE, last-event-id 재수신)</td>
+</tr>
+<tr>
+<td>GET /api/tasks</td>
+<td>전체 작업 조회</td>
+</tr>
+<tr>
+<td>GET /api/tasks/:id</td>
+<td>특정 작업 상세</td>
+</tr>
+<tr>
+<td>GET /api/tasks/:id/events</td>
+<td>작업별 이벤트 이력</td>
+</tr>
+<tr>
+<td>POST /api/tasks/:id/commands</td>
+<td>실행 중 추가 지시</td>
+</tr>
+<tr>
+<td>POST /api/tasks/:id/cancel</td>
+<td>작업 취소</td>
+</tr>
+<tr>
+<td>POST /api/tasks/:id/resume</td>
+<td>작업 재개</td>
+</tr>
+</tbody></table>
+<p>SSE 공통 식별자 + 확장 이벤트(기존 AG-UI 이벤트 유지):</p>
+<pre><code class="language-json">{ &quot;eventId&quot;: &quot;evt-184&quot;, &quot;sequence&quot;: 184, &quot;type&quot;: &quot;TASK_PROGRESS&quot;, &quot;threadId&quot;: &quot;thread-001&quot;,
+  &quot;taskId&quot;: &quot;task-a&quot;, &quot;runId&quot;: &quot;run-a-001&quot;, &quot;message&quot;: &quot;…&quot;, &quot;completedSteps&quot;: 3, &quot;totalSteps&quot;: 5 }
+</code></pre>
+<p>이벤트: TASK_CREATED · TASK_STARTED · TASK_PROGRESS · TASK_COMPLETED · TASK_FAILED · TASK_APPROVAL_REQUIRED · TASK_CANCELLED · TASK_RECOVERED (+ TASK_UPDATED/TASK_INTERRUPTED).</p>
+<p>프론트엔드:</p>
+<ul>
+<li><code>disabled={isRunning}</code> → <code>disabled={isSubmittingMessage}</code> (메시지 전송 가능 여부를 실행 여부와 분리).</li>
+<li>단일 상태 → <code>AgentRuntimeState { foregroundRunId; backgroundTasks: Record&lt;string, TaskState&gt;; pendingApprovals: ApprovalState[]; connectionStatus }</code>.</li>
+<li>전역 작업 관리 패널 + 작업 상세(계획·산출물·실행 단계·브라우저 화면·추가지시·취소·재개).</li>
+<li>완료 작업은 원래 요청 메시지·대화방과 연결. 새로고침·재접속 후 상태 복원.</li>
+<li><strong>실제 근거 없는 진행률·예상 완료 시간 표시 금지.</strong></li>
+</ul>
+<p>지속성 기대:</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>기대 동작</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>채팅창 종료 / 다른 대화방 이동</td>
+<td>작업 계속 실행</td>
+</tr>
+<tr>
+<td>페이지 새로고침 / 모바일 재접속</td>
+<td>기존 작업 복원·last-event-id 이후 재수신</td>
+</tr>
+<tr>
+<td>워커 프로세스 오류</td>
+<td>체크포인트 기반 재개</td>
+</tr>
+<tr>
+<td>서버 재시작 / PC 재부팅</td>
+<td>진행 중 작업 복구, 서비스 시작 후 재개</td>
+</tr>
+<tr>
+<td>사용자 승인 대기</td>
+<td>다른 작업은 계속 실행(승인 대기가 슬롯을 점유하지 않게)</td>
+</tr>
+<tr>
+<td>PC 전원 종료</td>
+<td>원격 실행기 이용 시에만 지속</td>
+</tr>
+</tbody></table>
+<h2>8. 자원·보안</h2>
+<ul>
+<li>초기: 백그라운드 동시 3개(<code>BISEO_BG_CONCURRENCY</code>), 메인 대화 전용 슬롯 1개(백그라운드 슬롯과 분리, 항상 유지).</li>
+<li>브라우저/코드 실행/API 호출 각각 동시 제한.</li>
+<li>승인·예산을 작업별로 연결 + 전역 비용 한도 유지.</li>
+<li>같은 파일·계정·외부 서비스 충돌 방지. 외부 발신·결제는 멱등성 검사 + 실제 결과 확인.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>병렬 문제</th>
+<th>해결</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>같은 파일 수정</td>
+<td>파일 잠금 / Git worktree</td>
+</tr>
+<tr>
+<td>동일 계정 중복 예약</td>
+<td>대상별 리소스 잠금</td>
+</tr>
+<tr>
+<td>같은 이메일 중복 발송</td>
+<td>멱등성 키 + 발신 결과 검증</td>
+</tr>
+<tr>
+<td>작업 간 대화 혼입</td>
+<td>독립 컨텍스트</td>
+</tr>
+<tr>
+<td>API 호출 급증</td>
+<td>전역 rate limiter</td>
+</tr>
+<tr>
+<td>비용 예산 초과</td>
+<td>작업별 예산 + 원자적 비용 예약</td>
+</tr>
+<tr>
+<td>승인 대상 혼동</td>
+<td>taskId↔승인 조건 연결</td>
+</tr>
+<tr>
+<td>메모리 증가</td>
+<td>동시 실행 수 동적 제한</td>
+</tr>
+<tr>
+<td>백그라운드가 대화 지연</td>
+<td>메인 대화 전용 자원</td>
+</tr>
+<tr>
+<td>취소 후 실행 지속</td>
+<td>AbortSignal + 실제 워커 종료 확인</td>
+</tr>
+<tr>
+<td>네트워크 오류로 결과 불명</td>
+<td>외부 상태 확인 후 재개(UNKNOWN_OUTCOME)</td>
+</tr>
+<tr>
+<td>결과 뒤섞임</td>
+<td>작업별 결과↔원본 요청 연결</td>
+</tr>
+</tbody></table>
+<h2>9. SQLite 테이블 매핑 (§13 반영 — 중복 생성 금지)</h2>
+<table>
+<thead>
+<tr>
+<th>지시서 제안</th>
+<th>기존 매핑 / 신규</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>background_tasks</td>
+<td><code>tasks</code> (확장: <code>priority</code> 컬럼 추가)</td>
+</tr>
+<tr>
+<td>task_runs</td>
+<td><code>runs</code> (task.run_id 로 연결)</td>
+</tr>
+<tr>
+<td>task_steps</td>
+<td><code>task_items</code> (API <code>/steps</code>)</td>
+</tr>
+<tr>
+<td>task_events</td>
+<td><code>task_events</code> <strong>신규</strong>(사용자별 monotonic seq, <code>run_events</code> 와 별개)</td>
+</tr>
+<tr>
+<td>task_commands</td>
+<td><code>task_commands</code> <strong>신규</strong>(명령 이력; 지시 내용은 <code>task_requirements</code> 버전에 반영)</td>
+</tr>
+<tr>
+<td>task_checkpoints</td>
+<td><code>task_checkpoints</code></td>
+</tr>
+<tr>
+<td>task_dependencies</td>
+<td><code>task_dependencies</code></td>
+</tr>
+<tr>
+<td>task_notifications</td>
+<td><code>notifications</code></td>
+</tr>
+<tr>
+<td>task_resource_locks</td>
+<td>미구현(예정)</td>
+</tr>
+<tr>
+<td>worker_leases</td>
+<td><code>workers</code> + <code>tasks.claimed_by/lease_expires_at</code></td>
+</tr>
+<tr>
+<td>task_budget_reservations</td>
+<td><code>usage</code>/<code>models.tryReserveBudget</code>(전역) — 작업별 예약은 미구현(예정)</td>
+</tr>
+</tbody></table>
+<h2>10. 권장 초기 구현 조합</h2>
+<p>Hono + React · SQLite + Durable Job Queue · Native Async Orchestrator · p-queue · Playwright BrowserContext · OpenClaw + Hermes Adapter · AG-UI + SSE. (Redis/Temporal/BullMQ 는 다중 서버·며칠 지속 원격 업무로 확장될 때 도입.)</p>
+<h2>11. 검증 시나리오</h2>
+<ol>
+<li>작업 A 5분 이상 실행 중 일반 질문 응답</li>
+<li>같은 대화방 A/B/C 독립 실행</li>
+<li>B 취소해도 A·C 무영향</li>
+<li>A 추가 지시가 다른 작업 무영향</li>
+<li>한 작업 승인 대기 중 다른 작업 진행</li>
+<li>브라우저 종료·새로고침·서버 재시작 후 복구</li>
+<li>백그라운드 슬롯 만석에도 메인 대화 응답</li>
+<li>작업 간 파일·브라우저·기억·결과 비혼입</li>
+<li>예산 초과·중복 발송·워커 강제 종료·API 오류</li>
+<li><strong>기존 105개 회귀 테스트 유지 + 신규 테스트 추가</strong></li>
+</ol>
+<p>완료 보고: 변경 코드·파일 목록, 실행 구조, 동시 작업 테스트 로그, UI 스크린샷, 미해결 문제.</p>
+<hr>
+<h2>12. 현재 구현 상태 (0.6.28 기준, 코드·테스트 실측)</h2>
+<p>구현(자동 테스트로 확인, mock 엔진):</p>
+<ul>
+<li><code>orchestration/intent-router.ts</code> — 의도 9종 라우팅 + 참조 해석.</li>
+<li><code>orchestration/task-manager.ts</code> — <code>enqueueBackgroundTask</code>·<code>pumpBackgroundQueue</code>(동시 3슬롯·우선순위·원자적 선점)·<code>cancelTask</code>·<code>resumeTask</code>·<code>setTaskPriority</code>·<code>commandTask</code>.</li>
+<li><code>orchestration/events.ts</code> + <code>task_events</code> — 사용자 스트림 <code>GET /api/events/stream</code>(last-event-id 재수신), <code>GET /api/tasks/:id/events</code>.</li>
+<li>API <code>POST /api/tasks/:id/{commands,cancel,resume,priority}</code>. 메시지 핸들러의 대기열 직렬화 제거(대화는 즉시 200/신규 업무 202 taskId).</li>
+<li><code>tickTasks()</code> 의존 후속 자동시작 루프를 <code>pumpBackgroundQueue()</code> 로 대체, TASK_COMPLETED/FAILED/CANCELLED 이벤트 발행.</li>
+<li>자동 테스트 112/112 (기존 105 + 신규 7).</li>
+</ul>
+<p>미구현/미검증 (다음 작업):</p>
+<ul>
+<li>작업별 독립 BrowserContext·Git worktree·샌드박스 격리 (현재 thread/run 컨텍스트·워크스페이스 공유).</li>
+<li>승인 대기(WAITING_APPROVAL·WAITING_INPUT) 작업이 슬롯을 점유하지 않도록 분리.</li>
+<li>작업별 예산 원자 예약, 리소스 잠금(파일·계정), 멱등성 키, 전역 rate limiter.</li>
+<li>서버 재시작 후 체크포인트 자동 재개(현재 <code>recoverRuns</code> interrupted 처리 + 수동 <code>resumeTask</code>).</li>
+<li>원격 워커 분산(같은 게이트웨이 로컬 실행만 검증), 실엔진(OpenClaw/Hermes/Nod) 백그라운드 실행 검증.</li>
+<li>웹 UI 전역 작업 패널·작업 상세·<code>disabled={isSubmittingMessage}</code>·<code>AgentRuntimeState</code> 전환(프론트엔드 미수정).</li>
+<li>실브라우저·실모델·5분 장기 시나리오 검증.</li>
+</ul>
+<h2>13. V6~V10 장기 로드맵 (우선순위 변경 반영)</h2>
+<table>
+<thead>
+<tr>
+<th>순서</th>
+<th>개발 항목</th>
+<th>중요도</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>대화와 작업 실행 분리</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>2</td>
+<td>영구 백그라운드 작업 큐</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>멀티에이전트 동시 실행</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>4</td>
+<td>독립 브라우저·파일·실행 환경</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>5</td>
+<td>실시간 진행 상황 및 결과 전달</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>6</td>
+<td>실행 중 추가 지시</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>7</td>
+<td>장애 복구 및 작업 재개</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>8</td>
+<td>기억 및 스킬 자동 학습</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>9</td>
+<td>전화·예약·쇼핑 등 생활 기능</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>10</td>
+<td>실시간 음성·캐릭터·멀티모달</td>
+<td>P2</td>
+</tr>
+</tbody></table>
+<p>제외(변경 없음): LiveKit 음성 통화, VRM/Live2D·3D World, 실계정 OAuth 연동(별도 범위).</p>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

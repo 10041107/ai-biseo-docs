@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>API spec · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link active" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>API spec</h1>
+<p>Base URL: <code>http://127.0.0.1:4390</code>. 인증은 <code>biseo_session</code> 쿠키(HttpOnly, SameSite=Lax, 7일) 또는 <code>Authorization: Bearer &lt;session&gt;</code>. 상태 변경 요청은 <code>Origin</code>이 Host와 같아야 합니다(403). 오류 형식: <code>{ &quot;error&quot;: &quot;사람이 읽을 수 있는 한국어 메시지&quot;, &quot;code&quot;?: &quot;...&quot; }</code>.</p>
+<h2>Public</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GET</td>
+<td><code>/api/health</code></td>
+<td><code>{ok, version, time, timezone, needsSetup, engine:{configured, llmMode, nod:{ok,detail,llmReady?}, tools}, modelsCached}</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/auth/setup</code></td>
+<td><code>{username, password(8+), display_name, budget?}</code>. 사용자가 0명일 때만. 409 if exists</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/auth/login</code></td>
+<td><code>{username, password}</code> → 세션 쿠키. IP당 12회/분</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/auth/logout</code></td>
+<td>세션 삭제</td>
+</tr>
+</tbody></table>
+<h2>인증 사용자</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>본문/쿼리</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GET</td>
+<td><code>/api/auth/me</code></td>
+<td></td>
+<td>사용자, 설정(aiName/tone/theme/profileNote/memoryEnabled/routing), 예산, llmMode</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/threads</code></td>
+<td><code>?archived=1</code></td>
+<td>대화 목록(+preview, message_count)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/threads</code></td>
+<td><code>{title?}</code></td>
+<td>새 대화</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/threads/:id</code></td>
+<td></td>
+<td><code>{thread, messages, runs, approvals, artifacts}</code></td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/api/threads/:id</code></td>
+<td><code>{title?, archived?}</code></td>
+<td>이름 변경 / 보관·복원</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/threads/:id</code></td>
+<td></td>
+<td>대화와 소속 run/이벤트/승인 삭제</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/threads/:id/messages</code></td>
+<td><code>{text}</code> (≤8000자)</td>
+<td><code>{runId, engine, model, eventsUrl}</code>. 실행 중이면 409. 30회/분</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/runs</code></td>
+<td></td>
+<td>최근 100개 실행(상태·프롬프트·스레드 제목)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/runs/:id</code></td>
+<td></td>
+<td><code>{run, approvals, events[]}</code> (이벤트 전체 재생용)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/runs/:id/events</code></td>
+<td><code>Last-Event-ID</code> 또는 <code>?after=&lt;seq&gt;</code></td>
+<td><strong>AG-UI SSE 스트림</strong>. <code>id: seq</code>, <code>data: {type,...}</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/runs/:id/cancel</code></td>
+<td><code>{}</code></td>
+<td>실행 취소(승인 대기 포함)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/approvals</code></td>
+<td></td>
+<td>승인 요청 목록</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/approvals/:id/decide</code></td>
+<td><code>{approved, note?}</code></td>
+<td>승인/거절. 이미 결정된 요청은 400</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/nod/interactions/:id/select</code></td>
+<td><code>{optionIds[]}</code></td>
+<td>(관리자) Nod 카드 선택 전달</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/search</code></td>
+<td><code>?q=</code></td>
+<td>내 메시지 검색</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/memories</code></td>
+<td><code>?kind=&amp;q=&amp;project=</code></td>
+<td>기억 목록 + 유형 + 기억 사용 여부</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/memories</code></td>
+<td><code>{kind, content, project?}</code></td>
+<td>기억 추가(source=user)</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/api/memories/:id</code></td>
+<td><code>{content?, kind?, project?}</code></td>
+<td>수정</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/memories/:id</code></td>
+<td></td>
+<td>삭제</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/memories/export</code></td>
+<td></td>
+<td>JSON 내보내기(attachment)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/skills</code></td>
+<td></td>
+<td>스킬 목록(+success_rate)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/skills</code></td>
+<td><code>{name, purpose, steps[], tools[]?, success_criteria?, ...}</code></td>
+<td>스킬 생성/업데이트(버전 증가)</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/skills/:id</code></td>
+<td></td>
+<td>삭제</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/schedules</code></td>
+<td></td>
+<td>예약 목록 + timezone</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/schedules</code></td>
+<td><code>{title, cron, prompt, timezone?}</code></td>
+<td>cron 검증 실패 시 400</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/api/schedules/:id</code></td>
+<td><code>{title?, cron?, prompt?, enabled?}</code></td>
+<td>수정/중지</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/schedules/:id</code></td>
+<td></td>
+<td>삭제</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/schedules/:id/run-now</code></td>
+<td><code>{}</code></td>
+<td>즉시 1회 실행(새 대화 생성)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/artifacts</code></td>
+<td></td>
+<td>내 결과물 목록</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/artifacts/:id</code></td>
+<td><code>?download=1</code></td>
+<td>파일 스트림(소유자만)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/dashboard</code></td>
+<td></td>
+<td>홈 요약: 최근 대화/실행/승인 대기/예약/알림/카운트/예산</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/usage</code></td>
+<td></td>
+<td>모델별 사용량, 예산, 최근 50건</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/api/settings</code></td>
+<td><code>{aiName?, tone?, theme?, profileNote?, memoryEnabled?, routing?}</code></td>
+<td>라우팅은 OpenRouter 목록으로 검증, 실패 시 400 + problems</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/models</code></td>
+<td><code>?q=</code></td>
+<td>OpenRouter 모델 부분 목록, 현재 라우팅, 검증 결과, <code>q</code> 난이도 점수</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/models/refresh</code></td>
+<td><code>{}</code></td>
+<td>OpenRouter <code>/models</code> 캐시 갱신</td>
+</tr>
+</tbody></table>
+<h2>관리자 (<code>role=admin</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GET</td>
+<td><code>/api/admin/provider-key</code></td>
+<td><code>{configured, source(env/file/vault/none), masked, llmMode, baseUrl}</code> — 전체 키는 반환하지 않음</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/api/admin/provider-key</code></td>
+<td><code>{key}</code> — AES-256-GCM 암호화 저장, mock 모드면 실제 모델 모드로 전환</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/api/admin/provider-key</code></td>
+<td>저장된 키 삭제</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/admin/overview</code></td>
+<td>사용자·사용량 목록, 데이터 카운트, 엔진 상태(Nod 포함), 시스템(CPU/메모리/RSS/uptime)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/admin/users</code></td>
+<td><code>{username, password, displayName, role?, budget?}</code></td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/api/admin/users/:id</code></td>
+<td><code>{disabled?, role?, budget?}</code> (비활성화 시 세션 삭제)</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/admin/audit</code></td>
+<td>최근 200 감사 로그</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>관리자 overview에는 대화 본문이 포함되지 않습니다(개인 대화 열람 방지).</p>
+</blockquote>
+<h2>SSE 상세</h2>
+<p>요청: <code>GET /api/runs/:runId/events?after=0</code> (<code>Accept: text/event-stream</code>)</p>
+<pre><code>id: 3
+data: {&quot;type&quot;:&quot;TEXT_MESSAGE_CONTENT&quot;,&quot;messageId&quot;:&quot;...&quot;,&quot;delta&quot;:&quot;안녕하세요&quot;}
+
+id: 4
+data: {&quot;type&quot;:&quot;TOOL_CALL_START&quot;,&quot;toolCallId&quot;:&quot;...&quot;,&quot;toolCallName&quot;:&quot;web_search&quot;}
+...
+: keepalive
+</code></pre>
+<ul>
+<li>이벤트 타입: <code>RUN_STARTED</code>, <code>RUN_FINISHED</code>, <code>RUN_ERROR</code>, <code>STEP_STARTED</code>, <code>STEP_FINISHED</code>, <code>TEXT_MESSAGE_START/CONTENT/END</code>, <code>REASONING_MESSAGE_START/CONTENT/END</code>, <code>TOOL_CALL_START/ARGS/END/RESULT</code>, <code>STATE_SNAPSHOT</code>, <code>STATE_DELTA</code>, <code>CUSTOM</code>(name: <code>biseo.tool</code>, <code>biseo.approval</code>, <code>biseo.approval_result</code>, <code>biseo.artifact</code>, <code>biseo.warning</code>, <code>biseo.question</code>, <code>biseo.activity</code>, <code>biseo.final_text</code>, <code>biseo.nod_approval</code>, <code>biseo.nod_verification</code>).</li>
+<li><code>RUN_FINISHED</code> 또는 <code>RUN_ERROR</code> 후 서버가 스트림을 닫습니다. <code>awaiting_approval</code>로 끝난 run은 승인 결정 후 같은 runId에 새 이벤트(더 큰 seq)가 추가되므로 <code>?after=&lt;마지막 seq&gt;</code>로 재연결합니다.</li>
+</ul>
+<h2>Nod 업스트림 API 의존 (변경 없음)</h2>
+<p>게이트웨이가 사용하는 Nod 표면: <code>GET /api/health</code>, <code>GET /api/state</code>, <code>GET /api/events</code>(SSE), <code>POST /api/messages</code>, <code>POST /api/thread/stop</code>, <code>POST /api/interactions/:id/select</code>. 인증: <code>Cookie: nod-access-&lt;port&gt;=&lt;access-key&gt;</code> 또는 <code>Authorization: Bearer &lt;NOD_AUTH_TOKEN&gt;</code>.</p>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cost report · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Cost report</h1>
+<h2>이번 세션 실제 API 비용: <strong>0 USD</strong></h2>
+<ul>
+<li>OpenRouter API 키가 이 머신에 없었습니다(환경변수·Hermes 인증 저장소 모두 확인). 따라서 실제 LLM 호출은 0건이며, 모든 대화 검증은 <code>BISEO_ENGINE=mock</code> 모의 모드로 수행했습니다. UI에 &quot;테스트 모드: 모의 모델&quot; 배너가 항상 표시됩니다.</li>
+<li>Nod 서버는 실제로 실행했으나 <code>llmReady=false</code>여서 모델 호출이 없었습니다.</li>
+</ul>
+<h2>OpenRouter 가격 (2026-12-19 <code>/api/v1/models</code> 조회 기준, 1M 토큰당)</h2>
+<table>
+<thead>
+<tr>
+<th>모델</th>
+<th>입력</th>
+<th>출력</th>
+<th>캐시 읽기</th>
+<th>컨텍스트</th>
+<th>reasoning/tools</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>deepseek/deepseek-v4.1-flash-1214</code></td>
+<td>$0.034</td>
+<td>$0.75</td>
+<td>$0.0165</td>
+<td>1,048,576</td>
+<td>지원</td>
+</tr>
+<tr>
+<td><code>deepseek/deepseek-v4-pro-0813</code></td>
+<td>$0.66</td>
+<td>$1.98</td>
+<td>$0.022</td>
+<td>1,048,576</td>
+<td>지원 (평일 UTC 01:00-04:00, 06:00-10:00 ET는 2배 가격 구간 존재)</td>
+</tr>
+</tbody></table>
+<p>두 모델 ID 모두 목록에 존재하며 <code>reasoning</code>, <code>reasoning_effort</code>, <code>include_reasoning</code>, <code>tools</code>를 지원합니다(설정 검증이 이 목록을 사용).</p>
+<h2>예상 비용 (월 예산 기본값 $5/사용자)</h2>
+<table>
+<thead>
+<tr>
+<th>시나리오</th>
+<th>가정</th>
+<th>예상</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>짧은 대화 1회 (SIMPLE/MEDIUM)</td>
+<td>입력 3k, 출력 600 토큰</td>
+<td>약 $0.00055</td>
+</tr>
+<tr>
+<td>도구 3회 포함 보고서 작성</td>
+<td>입력 12k, 출력 2k 토큰</td>
+<td>약 $0.002</td>
+</tr>
+<tr>
+<td>복합 분석 5스텝 (COMPLEX, pro)</td>
+<td>입력 60k, 출력 8k 토큰</td>
+<td>약 $0.055</td>
+</tr>
+<tr>
+<td>하루 20회 평균 대화</td>
+<td>flash 중심</td>
+<td>약 $0.03~0.08/일</td>
+</tr>
+<tr>
+<td>월 $5 한도</td>
+<td>flash 기준</td>
+<td>약 9,000회 단순 대화 상당</td>
+</tr>
+</tbody></table>
+<ul>
+<li>비용 원장: 모든 실제 호출은 <code>usage(id,user_id,run_id,model,prompt_tokens,completion_tokens,cost_usd)</code>에 기록되고, 설정의 월 한도 초과 시 실행이 거부됩니다. cost는 OpenRouter 모델 목록의 단가로 계산합니다(캐시 할인·시간대별 가격 변동은 미반영 → 보수적으로 과대/과소 추정 가능).</li>
+<li>관리자 화면에서 사용자별 사용액과 한도를 조정할 수 있습니다.</li>
+</ul>
+<h2>운영 비용</h2>
+<ul>
+<li>로컬 실행: 추가 인프라 비용 없음(노트북). PostgreSQL/Docker 도입 시에도 로컬이면 0원, 클라우드 배포 시 별도 산정 필요.</li>
+<li>외부 유료 서비스 의존성 없음(CopilotKit Intelligence, Composio, E2B, Google API 모두 미사용).</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

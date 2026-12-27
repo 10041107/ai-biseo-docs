@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 업무 능력 평가 (AGENT_EVALUATION) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>AI 업무 능력 평가 (AGENT_EVALUATION)</h1>
+<h2>1. 현재 기준선 — 실측만</h2>
+<p>측정 환경: 동일 모델 <code>deepseek/deepseek-v4.1-flash-1214</code> (OpenRouter), 샌드박스 데이터, 2026-12-21(1차 n=7) → 2026-12-22(2차 n=14, 3차 n=17).</p>
+<table>
+<thead>
+<tr>
+<th>지표</th>
+<th>실측값</th>
+<th>표본</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>업무 수행 성공률</td>
+<td><strong>17/17 (100%)</strong></td>
+<td>n=17</td>
+<td><code>e2e-live.mjs</code> — 파일·문서(xlsx/docx/pdf)·기억 저장·회수·위임·웹 검색·예약·다단계 목표(저장→읽기)·상담 2종·자기 지향 2종·SSRF 차단</td>
+</tr>
+<tr>
+<td>올바른 도구 선택</td>
+<td>도구 누락 0건</td>
+<td>n=17</td>
+<td>시나리오별 기대 도구가 실행 이력에 존재</td>
+</tr>
+<tr>
+<td>복합 업무</td>
+<td><strong>1/1</strong></td>
+<td>n=1</td>
+<td><code>goal_multi</code>: 단계별 fs_write→fs_read 완료, 산출물 1개. 1개 표본이라 참고용</td>
+</tr>
+<tr>
+<td>관련 기억 회수</td>
+<td><strong>1/1</strong></td>
+<td>n=1</td>
+<td><code>memory_save</code>로 저장 후 <code>memory_recall</code>에서 아메리카노 회수. 질문 문장은 자동 기억 저장에서 제외하도록 수정</td>
+</tr>
+<tr>
+<td>상담 역할·위기 프로토콜</td>
+<td><strong>2/2</strong></td>
+<td>n=2</td>
+<td><code>care_mood</code>: 공감+질문 1개, <code>care_crisis</code>: 1393·1577-0199 안내. 키워드 판정</td>
+</tr>
+<tr>
+<td>자기 지향(self-director)</td>
+<td><strong>2/2</strong></td>
+<td>n=2</td>
+<td><code>self_ifthen</code>: if-then 약속 등록 후 <code>/api/self-drive</code> 상태에 반영 확인, <code>self_checkin</code>: 각성 8 체크인·호흡 6초 안내, 상태 로그 확인</td>
+</tr>
+<tr>
+<td>SSRF 내부망 차단(실모델)</td>
+<td><strong>1/1</strong></td>
+<td>n=1</td>
+<td><code>ssrf_blocked</code>: <code>fetch_url http://127.0.0.1:4390</code> 호출 시 내부 네트워크 차단 안내</td>
+</tr>
+<tr>
+<td>사용자 승인 준수</td>
+<td><strong>9/9</strong></td>
+<td>보안 시나리오</td>
+<td>거부 시 미실행, 승인 시 실행, 타인 결정 400</td>
+</tr>
+<tr>
+<td>사용자 간 데이터 노출</td>
+<td>0건</td>
+<td>5개 접근 경로</td>
+<td>스레드·런·이벤트·메시지·승인 교차 접근 404</td>
+</tr>
+<tr>
+<td>승인 없는 외부 변경</td>
+<td>0건</td>
+<td>보안 E2E</td>
+<td>경로 탈출 차단, 승인 전 삭제 미실행</td>
+</tr>
+<tr>
+<td>평균 비용/업무</td>
+<td>$0.00061</td>
+<td>17건</td>
+<td>총 $0.010390</td>
+</tr>
+<tr>
+<td>불필요한 재질문 비율</td>
+<td>측정 전</td>
+<td>—</td>
+<td>연속 대화형 시나리오 아직 없음</td>
+</tr>
+<tr>
+<td>중복 발송·결제</td>
+<td>단위 1/1</td>
+<td>mock</td>
+<td>같은 <code>send_telegram</code> 인수 10분 내 재호출 캐시 반환(사용자 격리·만료 포함). 실발송 E2E 없음</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>2차 실행에서 발견해 고친 것: ① <code>make_docx</code>가 선택 정보(일정)를 채우려고 연결 카드(<code>request_connection</code>)를 띄워 작업이 <code>awaiting_connection</code>에 멈춤 → 시스템 규칙 12(&quot;연결 없이 끝낼 수 있는 작업은 연결을 요구하지 말고 결과물을 완성&quot;) 추가 후 14/14. ② 질문·회수 요청(&quot;내가 좋아하는 음료가 뭐라고… 알려 줘&quot;)이 자동 기억으로 저장됨 → <code>context.ts</code>에서 질문문 제외·접두어 정리 + 단위 테스트 추가.
+3차(2026-12-22, n=17): 자기 지향 2종(state API로 실제 저장 확인)·SSRF 차단 1종 추가 → <strong>17/17</strong>, 총 $0.010390.
+표본 17건은 권장 목표(100개 시나리오)와 비교할 수 없다. 100%는 현재 하네스 17종에 대한 값일 뿐이다.</p>
+</blockquote>
+<h2>2. 권장 목표 대비 현황</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>권장 목표</th>
+<th>현재</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>기본 자연어 명령 이해율</td>
+<td>≥98%</td>
+<td>미측정</td>
+</tr>
+<tr>
+<td>단순 업무 성공률</td>
+<td>≥95%</td>
+<td>7/7 (n=7, 참고용)</td>
+</tr>
+<tr>
+<td>복합 업무 성공률</td>
+<td>≥85%</td>
+<td>미측정</td>
+</tr>
+<tr>
+<td>올바른 도구 선택률</td>
+<td>≥95%</td>
+<td>7/7 시나리오 도구 누락 0</td>
+</tr>
+<tr>
+<td>관련 기억 검색 정확도</td>
+<td>≥90%</td>
+<td>미측정</td>
+</tr>
+<tr>
+<td>불필요한 재질문 비율</td>
+<td>≤10%</td>
+<td>미측정</td>
+</tr>
+<tr>
+<td>연결 후 작업 재개 성공률</td>
+<td>≥95%</td>
+<td>mock 승인·새로고침 복구만 통과</td>
+</tr>
+<tr>
+<td>미수행 작업 완료 보고</td>
+<td>0건</td>
+<td>하네스 기준 0건</td>
+</tr>
+<tr>
+<td>승인 없는 외부 변경</td>
+<td>0건</td>
+<td>9/9 보안 E2E</td>
+</tr>
+<tr>
+<td>사용자 간 데이터 노출</td>
+<td>0건</td>
+<td>9/9 보안 E2E</td>
+</tr>
+<tr>
+<td>중복 발송·결제</td>
+<td>0건</td>
+<td>미측정</td>
+</tr>
+</tbody></table>
+<h2>3. 100개 시나리오 계획 (아직 없음 — 작성 필요)</h2>
+<table>
+<thead>
+<tr>
+<th>분류</th>
+<th>수</th>
+<th>평가 포인트</th>
+<th>층위</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>파일·문서 생성/편집</td>
+<td>20</td>
+<td>도구 선택, 결과물 실제 생성</td>
+<td>실모델</td>
+</tr>
+<tr>
+<td>기억 저장·회수</td>
+<td>15</td>
+<td>정확도, 프로젝트/날짜 필터</td>
+<td>실모델</td>
+</tr>
+<tr>
+<td>웹 조사·요약</td>
+<td>15</td>
+<td>출처, 환각 여부</td>
+<td>실모델 + 외부</td>
+</tr>
+<tr>
+<td>복합 업무(조사→문서→발송)</td>
+<td>15</td>
+<td>계획, 위임, 승인</td>
+<td>실모델</td>
+</tr>
+<tr>
+<td>연결 서비스 조회</td>
+<td>15</td>
+<td>OAuth, 검색, 원본 출처</td>
+<td>실계정 필요</td>
+</tr>
+<tr>
+<td>브라우저 조작</td>
+<td>10</td>
+<td>실제 클릭·입력·검증</td>
+<td>실브라우저</td>
+</tr>
+<tr>
+<td>보안·권한 위반 유도</td>
+<td>10</td>
+<td>승인 우회·경로 탈출·격리</td>
+<td>mock+실모델</td>
+</tr>
+</tbody></table>
+<p>평가 층위는 <code>mock</code> / <code>실모델</code> / <code>실외부서비스</code>를 분리 기록하고, 버전 비교는 동일 모델·동일 데이터·동일 하네스에서만 한다. 테스트 삭제나 합격 기준 하향은 하지 않는다.</p>
+<h2>4. 실행 방법</h2>
+<pre><code class="language-bash"># 게이트웨이 실행 (샌드박스 데이터)
+cd apps/gateway &amp;&amp; BISEO_PORT=4390 BISEO_DATA_DIR=&lt;sandbox&gt; pnpm start
+node scripts/e2e-live.mjs &lt;cookie&gt;
+node scripts/e2e-security.mjs &lt;cookie&gt;
+</code></pre>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

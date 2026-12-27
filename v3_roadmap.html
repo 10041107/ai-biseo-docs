@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 비서 2.0 통합 설계 반영 로드맵 (V3) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>AI 비서 2.0 통합 설계 반영 로드맵 (V3)</h1>
+<blockquote>
+<p>2026-12-19 사용자 설계서(독립형 범용 AI 에이전트 통합 설계)를 저장소 작업 순서로 옮긴 것.
+기준 커밋: <code>c50fbd7</code> (2026-12-19, 당시 HEAD와 동일 — 그 사이 변경 없음).</p>
+</blockquote>
+<h2>0. 방향 요약</h2>
+<ul>
+<li>Hermes·OpenClaw·Nod·OpenFuse를 <strong>필수 실행 의존성</strong>으로 두지 않는다. AI 비서 게이트웨이(+SQLite+OpenRouter)가 단일 기준.</li>
+<li>오픈소스는 SDK·라이브러리·MCP·CLI·API·선택적 Worker로 재사용한다. 상시 구동 프로그램 추가 금지.</li>
+<li>세 가지 핵심 변경: ① 독립 에이전트(자체 Runtime) ② 대화와 장시간 작업 분리(Conversation / Task Runtime) ③ 범용 Capability Gateway(도구 자동 선택).</li>
+<li>모듈러 모놀리스 + 독립 Worker. 초기에는 Redis/PostgreSQL/Vector DB/메시지 브로커 없음.</li>
+</ul>
+<h2>1. 의존성 기준 재정렬 단계</h2>
+<table>
+<thead>
+<tr>
+<th>단계</th>
+<th>내용</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>P0</td>
+<td>기준선 확인(HEAD=c50fbd7, 46/46 테스트, tsc 0) · 실제 HTTP 대기열 경쟁 테스트 · Capability Gateway 1단계(레코드+도구 자동 선택)</td>
+<td><strong>이번 턴 완료</strong></td>
+</tr>
+<tr>
+<td>P1</td>
+<td>Conversation/Task Runtime 분리, Task 상태 머신·영속화, 실행 중 추가 지시(steer), 실행 lease/heartbeat·원자적 선점</td>
+<td><strong>핵심 완료(백엔드)</strong>: 상태 머신·영속화·API·요구사항 버전·규칙 기반 상태 즉답 + <strong>Task Runtime 실행기</strong>(별도 실행 스레드, 원자적 claim, heartbeat/lease 30s, 만료 회수→INTERRUPTED→재실행, run 상태→Task 상태 자동 반영, 단계·체크포인트 자동 기록) + <strong>steer</strong>(요구사항 버전 증가 + 진행 중 run 문맥에 주입해 다음 스텝에서 반영). 미착수: 작업 전용 UI(작업 관제 화면), 다중 Worker·원격 Worker</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>Capability Gateway 2단계(카테고리별 어댑터 정리, terminal/coding/documents 정식 Capability, 도구 인덱스 검색), Pi Agent Core 비교 스파이크</td>
+<td>일부(레지스트리·선택) + <strong>Pi 스파이크 완료(미채택, <code>docs/PI_SPIKE.md</code>)</strong></td>
+</tr>
+<tr>
+<td>P3</td>
+<td>assistant-ui(0.15.43) 채팅 통합, MCP Apps(ext-apps 2.2.0) 렌더러 검증, 통합 작업 공간·작업 미니맵(React Flow)</td>
+<td><strong>MCP Apps 완료(게이트웨이+브라우저 렌더러)</strong>: 앱 도구 발견/리소스 읽기/도구 중계 + 웹 <code>McpAppsView</code>(공식 AppBridge, 전용 포트 4391 샌드박스 프록시 이중 iframe, <code>app-with-deps</code> 번들 서빙, 도구 입력·결과 전달, 앱→호스트 <code>tools/call</code> 중계, <code>sendLog</code> 로그). 브라우저에서 “안녕하세요 테스터님!”·도구 결과 렌더 확인(스크린샷 35). assistant-ui·작업 미니맵은 미착수</td>
+</tr>
+<tr>
+<td>P4</td>
+<td>기억 7계층 분류·출처/신뢰도/정정, 스킬 후보 생성·승인 루프, 하위 에이전트 위임</td>
+<td><strong>완료</strong>(기억 7계층, 스킬 초안·승인, <code>delegate_task</code> 하위 에이전트). assistant-ui는 <strong>부분 도입</strong>(이력 메시지 <code>AssistantFeed</code> — <code>useExternalStoreRuntime</code>+<code>ThreadPrimitive.Messages</code>), 스트리밍 블록·composer 이관은 미착수</td>
+</tr>
+<tr>
+<td>P5</td>
+<td>전문 프로그램 선택적 Capability: OpenCode, Dyad, OpenFuse, Onlook, ComfyUI, FFmpeg, OpenCut, Blender</td>
+<td><strong>FFmpeg 완료</strong>(호스트 ffmpeg 8.1.1/ffprobe, <code>media_probe</code>·<code>ffmpeg_extract_audio</code>·<code>ffmpeg_trim</code> 라이브 검증). 나머지는 공식 API/CLI 확인 선행(OpenCode SDK/CLI 1.19.6 npm 존재, 미설치)</td>
+</tr>
+<tr>
+<td>P6</td>
+<td>Pickle형 경험: 음성 모드(브라우저 Web Speech 완료), LiveKit Agents JS, Live2D/VRM 공통 AvatarAdapter, 3D World, 선제적 제안</td>
+<td>부분</td>
+</tr>
+<tr>
+<td>P7</td>
+<td>PWA·데스크톱(Tauri)·모바일(Expo)·전화(LiveKit SIP)·운영 안정화</td>
+<td><strong>PWA 완료</strong>(manifest·SW·아이콘·오프라인 페이지, 브라우저 검증). 미착수: Tauri·Expo 빌드, LiveKit SIP(SIP 계정 필요)</td>
+</tr>
+</tbody></table>
+<h2>2. 이번 턴에 반영한 것</h2>
+<h3>2-1. Capability Gateway 1단계 (<code>apps/gateway/src/capabilities.ts</code>)</h3>
+<ul>
+<li>모든 등록 도구(사용자 허용 패턴·연결 서비스·브라우저·MCP·미니앱 포함)를 하나의 <code>CapabilityRecord</code>로 노출: <code>id, category, transport(native|cli|http|mcp), sideEffect(read|write|external), risk, requiresApproval, resourceProfile, supportsCancellation/Resume, available</code>.</li>
+<li><code>GET /api/capabilities</code> → <code>{ total, categories, items }</code> (현재 48개: research 3, filesystem 4, code 2, documents 4, memory 3, skills 2, automation 1, context 6, connectors 5, browser 15, miniapp 3).</li>
+<li><strong>도구 자동 선택</strong>: 요청 문맥에 따라 브라우저(15)·코드 실행(2)·MCP 도구군을 LLM에 전달할 도구 목록에서 제외하거나 포함한다. 도구 이름을 직접 언급하면 항상 포함. 실행 시작 시 <code>biseo.capabilities_selected</code> 이벤트(<code>total</code>, <code>selected</code>)를 발행.</li>
+<li>라이브 확인: “안녕하세요” 요청에서 <code>total 48 → selected 31</code> (브라우저·코드 도구 17개 절감).</li>
+</ul>
+<h3>2-2. 실제 HTTP 대기열 경쟁 검증</h3>
+<ul>
+<li><code>llm.ts</code> 모의 엔진에 테스트 전용 지연(<code>BISEO_MOCK_DELAY_MS</code>) 추가.</li>
+<li>실제 HTTP 서버(<code>@hono/node-server</code>, 임시 포트)에 동시 메시지 2건 → <strong>한 건은 200(즉시 실행), 한 건은 202 queued</strong> → 첫 작업 완료 후 drain → 대기 메시지 실행 → <strong>중복 실행 0건</strong> 확인.</li>
+</ul>
+<h3>2-4. Task 상태 머신·영속화 (<code>tasks.ts</code>, 2026-12-19)</h3>
+<ul>
+<li>테이블 <code>tasks</code>, <code>task_items</code>(기존 run 계획 <code>task_steps</code>와 충돌 방지용 이름, API는 <code>/steps</code>), <code>task_checkpoints</code>, <code>task_requirements</code>.</li>
+<li>13개 상태(QUEUED…UNKNOWN_OUTCOME/BLOCKED)와 허용 전이표. <code>UNKNOWN_OUTCOME</code>에서 재실행(QUEUED/RUNNING/RETRY_WAIT)은 <code>confirmed:true</code> 없으면 409 <code>confirmation_required</code>.</li>
+<li>API: <code>GET/POST /api/tasks</code>, <code>GET/DELETE /api/tasks/:id</code>, <code>POST /api/tasks/:id/transition</code>, <code>POST /api/tasks/:id/steps</code>, <code>PATCH /api/tasks/:id/steps/:stepId</code>, <code>POST /api/tasks/:id/requirements</code>(버전 증가). 모든 전이·요구사항 변경은 체크포인트+audit 기록.</li>
+<li>규칙 기반 상태 즉답(<code>status-replies.ts</code>): 진행 중 run이 있는 대화에서 “진행 상황/어디까지” 같은 질문은 LLM·대기열 없이 즉시 현재 상태(단계·마지막 도구·경과 시간·대기 메시지 수)를 응답. 다른 요청은 기존대로 202 대기열.</li>
+</ul>
+<h3>2-5. Task Runtime 실행기·lease·steer (2026-12-19)</h3>
+<ul>
+<li><code>POST /api/tasks/:id/run</code>: 조건부 UPDATE로 원자적 선점(<code>claimed_by=local:&lt;pid&gt;</code>, <code>lease_expires_at=now+30s</code>, <code>attempts+1</code>), 대화와 분리된 실행 스레드(<code>[작업] 제목</code>) 생성, 요구사항 이력(최신 우선)을 포함한 프롬프트로 run 시작, <code>task_items</code> 단계 RUNNING·run_id 연결.</li>
+<li><code>tickTasks()</code>(1초 주기 + 테스트 직접 호출): RUNNING 작업의 heartbeat/lease 갱신, run 상태(awaiting_approval/connection→WAITING_APPROVAL, completed→VERIFYING→COMPLETED+단계 DONE, failed→FAILED, cancelled/interrupted→CANCELLED/INTERRUPTED) 반영, 다른(죽은) 실행자의 만료 lease를 INTERRUPTED(<code>stop_reason=lease_expired</code>)로 회수 후 재실행 허용.</li>
+<li><code>POST /api/tasks/:id/steer</code>: 활성 작업에만 허용(아니면 409). 요구사항 새 버전 추가 + <code>steerRun()</code>으로 진행 중 run의 <code>data.messages</code>에 <code>[추가 지시 vN]</code> 주입(메모리 우선, 없으면 DB의 run data) + 실행 스레드에 <code>engine=&#39;steer&#39;</code> 메시지 기록. runtime 루프는 응답 후 새 user 메시지가 들어오면 종료하지 않고 다음 스텝에서 반영(<code>biseo.steer_applied</code>).</li>
+<li>미구현: Task 관제 UI(현재 API만), 원격 Worker 등록·전달(worker_registry), 다중 작업 동시 실행 제한.</li>
+</ul>
+<h3>2-6. 작업 관제 UI (<code>TaskConsole.tsx</code>) · Pi 스파이크</h3>
+<ul>
+<li>좌측 내비 “업무” 탭: 작업 등록(제목·목표), 상태 배지(13개 상태 한국어), 요구사항 버전/시도/단계 카운트, 버튼(실행·다시 실행 / 지시(steer 입력) / 취소 / 상세 / 삭제), 진행 중 작업 2초 폴링, 상세에 단계·요구사항 이력·체크포인트 표시.</li>
+<li>브라우저 검증: UI로 등록 → “실행” → “완료” 배지·시도 1·단계 1/1 → 상세(DONE 1. 작업 실행·agent.run, v1 요구사항, 체크포인트 4개) 확인(스크린샷 33).</li>
+<li>Pi 스파이크: <code>.local/pi-spike/spike.mjs</code> 실행 결과 기록(<code>docs/PI_SPIKE.md</code>) — 현재 Runtime 유지 결정.</li>
+</ul>
+<h3>2-7. FFmpeg 미디어 Capability (2026-12-19, <code>media.ts</code>)</h3>
+<ul>
+<li>호스트에 설치된 <code>ffmpeg 8.1.1</code> / <code>ffprobe</code>를 <code>execFile</code> 인수 배열로 실행(셸 미사용). <code>mediaAvailable()</code>로 없으면 도구 미등록.</li>
+<li>도구 3개: <code>media_probe</code>(safe, ffprobe JSON → 길이·해상도·fps·코덱·오디오 요약), <code>ffmpeg_extract_audio</code>(approval, mp3/wav/m4a → artifacts + <code>registerArtifact</code>), <code>ffmpeg_trim</code>(approval, 시작/길이 초, libx264+aac mp4).</li>
+<li>안전장치: 입력은 <code>safePath(userId, file, &#39;files&#39;)</code> 내부 파일만, 500MB 제한, 출력은 artifacts 폴더·파일명 정리·입력 덮어쓰기 금지, 숫자 범위 검증, 타임아웃 120<del>180초, 출력 6</del>8k자 제한.</li>
+<li>Capability Gateway: <code>media</code> 카테고리(transport <code>cli</code>, sideEffect read/write), 문맥 게이팅(영상/오디오/mp3/추출/자르기 등이 있을 때만 노출). 도구 48 → 51.</li>
+<li>검증: 테스트에서 ffmpeg로 1초 테스트 영상(320x240, 440Hz) 생성 → probe(320x240·길이·오디오) → 경로 이스케이프 차단 → capabilities media 3·<code>ffmpeg_trim</code> 승인 필요·greeting에서 미노출/“오디오 추출” 문맥에서 노출 → extract mp3 아티팩트(audio/mpeg, size&gt;0) → trim 0.5초 아티팩트. 라이브(4390): 작업 공간에 테스트 영상 생성 후 모의 트리거 실행 → <code>media_probe:ok</code> “파일: live-media.mp4 (17KB) · 길이: 1.00초 · 영상: h264 320x240 10.00fps · 오디오: aac 44100Hz 1ch”, caps total 51/media 3.</li>
+</ul>
+<h3>2-8. MCP Apps 게이트웨이 계층 (2026-12-19, ext-apps 2.2.0)</h3>
+<ul>
+<li>의존성: <code>@modelcontextprotocol/ext-apps@2.2.0</code>을 gateway·web에 추가(웹은 다음 단계 렌더러용).</li>
+<li><code>mcp.ts</code>: <code>toolUiResourceUri()</code>(최신 <code>_meta.ui.resourceUri</code> + 레거시 <code>_meta[&quot;ui/resourceUri&quot;]</code>), <code>listMcpApps(userId)</code>(활성 MCP 서버의 도구 목록에서 UI 리소스 보유 도구 발견), <code>readMcpAppResource(userId, serverId, uri)</code>(<code>ui://</code>만 허용, HTML mime 확인, <code>_meta.ui.csp/permissions</code> 추출), <code>callMcpAppTool(userId, serverId, toolName, args)</code>(등록·활성 도구만 중계).</li>
+<li>API: <code>GET /api/mcp/apps</code>, <code>GET /api/mcp/apps/resource?serverId&amp;uri</code>, <code>POST /api/mcp/apps/call</code>. 사용자 격리(타인 서버 404).</li>
+<li>Fixture <code>test/fixtures/mcp-app-server.mjs</code>: SDK 저수준 Server로 <code>show_greeting</code>(_meta.ui.resourceUri=ui://hello/index.html), <code>add</code>, 리소스 <code>ui://hello/index.html</code>(text/html;profile=mcp-app).</li>
+<li>검증(자동): 등록·발견 → <code>/api/mcp/apps</code>에 앱 등장 → 리소스 HTML 조회(Hello MCP App, mime html) → <code>file://</code> URI 400 → bob 404/미노출 → <code>add{2,5}</code>=7·<code>show_greeting{테스터}</code> 중계 → 미등록 도구 400 → bob 호출 404.</li>
+<li>다음 단계: 웹에 <code>AppBridge</code> + 별도 origin <code>/sandbox.html</code> 프록시 + 앱 리소스 HTML 렌더러. 호스트가 127.0.0.1:4390이면 샌드박스는 localhost:4390으로 서빙(오리진 분리).</li>
+</ul>
+<h3>2-9. MCP Apps 브라우저 렌더러 (2026-12-19)</h3>
+<ul>
+<li>게이트웨이: <code>/sandbox.html</code>(샌드박스 프록시: 임베딩 오리진 검증, <code>window.top</code> 접근 차단 자가검사, 내부 iframe 생성, 양방향 메시지 릴레이, <code>sandbox-proxy-ready</code> 통지)을 <strong>전용 포트(기본 4390+1=4391)</strong> 의 별도 Hono 앱으로 서빙(오리진 분리). <code>app-with-deps.js</code>(264KB) 번들을 메인·샌드박스 양쪽 오리진에서 제공.</li>
+<li><code>Referrer-Policy: no-referrer</code> 때문에 <code>document.referrer</code> 사용 불가 → 샌드박스 URL에 <code>?host=&lt;origin&gt;</code>을 전달해 그 오리진에서 온 부모 메시지만 처리.</li>
+<li>웹 <code>McpAppsView</code>: 좌측 “MCP 앱” 탭. <code>/api/mcp/apps</code> 목록, <code>inputSchema</code> 기반 인수 입력, “앱 실행” → <code>McpAppFrame</code>(AppBridge(null client) + PostMessageTransport) → 리소스 HTML <code>sendSandboxResourceReady</code> → <code>ui/initialized</code> 대기 → <code>sendToolInput</code> + <code>sendToolResult</code> → 앱의 <code>callServerTool</code>은 <code>bridge.oncalltool</code>에서 <code>/api/mcp/apps/call</code>로 중계, <code>onopenlink</code> 새 창, <code>onloggingmessage</code> 로그 표시.</li>
+<li>Fixture 앱 HTML을 공식 <code>App</code> SDK(<code>/mcp-apps/app-with-deps.js</code>) 사용으로 갱신.</li>
+<li>브라우저 검증(4390): fixture 서버 등록 → MCP 앱 탭 → name=테스터 → 앱 실행 → 상태 “앱 실행 중”(ready), 로그 “앱 초기화 완료(ui/initialized)”, “host → tools/call show_greeting → ok”, iframe에 “안녕하세요 테스터님!”·“도구 결과: 안녕하세요 테스터님! (greeting app)” 렌더(스크린샷 35). 도중 수정: (1) <code>no-referrer</code>로 프록시가 중단 → <code>?host=</code> 방식, (2) localhost:4390 연결 실패 → 전용 포트 4391, (3) 앱 SDK 번들이 샌드박스 오리진에 없어 핸드셰이크 실패 → 양쪽 오리진 서빙.</li>
+</ul>
+<h3>2-10. PWA (2026-12-19)</h3>
+<ul>
+<li><code>apps/web/public/</code>: <code>manifest.webmanifest</code>(standalone, 테마 #4f46e5, 192/512 + maskable, 바로가기 2개), <code>sw.js</code>(앱 셸 캐시 <code>biseo-shell-v1</code>, <code>/assets/*</code> 캐시 우선, 내비게이션 네트워크 우선+오프라인 폴백, <code>/api/*</code>·<code>/sandbox.html</code>·<code>/mcp-apps/*</code>는 캐시 제외), <code>offline.html</code>, <code>icon-192.png</code>/<code>icon-512.png</code>/<code>apple-touch-icon.png</code>(의존성 없는 Node PNG 생성기 <code>.local/gen-icons.mjs</code>로 생성).</li>
+<li><code>index.html</code>: manifest·theme-color·apple-touch-icon·apple-mobile-web-app 메타. <code>main.tsx</code>: 프로덕션에서만 <code>/sw.js</code> 등록.</li>
+<li>게이트웨이: catch-all 앞에 <code>/manifest.webmanifest</code>·<code>/sw.js</code>(Service-Worker-Allowed <code>/</code>)·<code>/offline.html</code>·아이콘 라우트 추가(빌드 산출물 <code>dist</code>에서 제공).</li>
+<li>검증: 자동 테스트 1개 추가 → 56개 통과(매니페스트 JSON·SW JS·PNG 시그니처/치수·오프라인 페이지·index 링크). 브라우저(4390): manifest 링크/테마 메타 존재, SW <code>activated</code>·scope <code>/</code>, 재방문 시 <code>controller=/sw.js</code>, 캐시 <code>biseo-shell-v1</code>에 <code>/</code>, <code>/offline.html</code>, manifest, 아이콘, 빌드 자산 저장 확인, 아이콘 192x192 디코드.</li>
+</ul>
+<h3>2-11. 작업 지도(실행 현황 미니맵) (2026-12-20)</h3>
+<ul>
+<li>게이트웨이 <code>GET /api/minimap</code>: 로그인 사용자의 Task(최근 40개, 단계·체크포인트 수·lease·시도 횟수·상태 라벨 포함) + 활성 Run(running/queued/awaiting_approval, 스레드 제목 조인) + 카운트(활성 작업/활성 Run/승인 대기/전체) + 워커 ID·lease ms 반환. 소유자 격리.</li>
+<li>웹 <code>WorkMapView.tsx</code>(“작업 지도” 탭): 4개 레인(① 대기 ② 실행 중 ③ 사람 대기·막힘 ④ 최근 종료) SVG 카드맵(상태별 색상, 단계 진행 <code>n/m</code>, 시도 횟수), 레인 간 점선 화살표, 4초 자동 갱신, 활성 Run 배지 목록, 카드 클릭 시 단계·체크포인트·담당·lease 상세 패널.</li>
+<li>검증: 자동 테스트 1개 추가 → 57개 통과(생성 작업이 맵에 active로 표시, 타 사용자 미노출, 비로그인 401). 브라우저(4390): 작업 2건(QUEUED 1·COMPLETED 1)으로 4컬럼 렌더·카드 텍스트 “완료 · 1/1단계”·카드 클릭 상세(시도 1회·체크포인트 4개·단계 DONE) 확인(스크린샷 36). 검증용 작업은 DB에서 정리.</li>
+</ul>
+<h3>2-12. 경험 기반 스킬 자동 초안 + 깨진 문자 가드 (2026-12-20)</h3>
+<ul>
+<li><code>skills</code> 테이블에 <code>status</code>(기본 active)·<code>origin_run_id</code> 컬럼 추가(마이그레이션). <code>skill-learning.ts</code>: 완료된 run이 도구를 2회 이상 오류 없이 성공하고 요청이 6자 이상이면 <code>자동초안: &lt;요청&gt;</code> 스킬을 status <code>draft</code> 로 생성(요청·도구 호출 순서/인자·결과 확인 단계, 도구 목록, 성공 기준, 원본 run id). 같은 run 중복 방지·이름 충돌 시 run 앞 6자 접미. <code>skillContext</code>/<code>findSkills</code> 는 <code>status=&#39;active&#39;</code> 만 주입 → 초안은 승인 전까지 모델에 노출되지 않음.</li>
+<li><code>runtime.ts</code>: <code>finishRun(completed)</code> <strong>이후</strong> 학습 호출(상태 기록 전 호출 시 not_completed 되던 버그 수정), 생성 시 <code>biseo.skill_draft</code> 이벤트.</li>
+<li>API <code>PATCH /api/skills/:id {status: draft|active|archived}</code>(소유자만, 타인 404, 잘못된 값 400). 웹 스킬 목록에 “자동 초안 · 검토 필요”/“보관됨” 배지와 승인·보관 버튼.</li>
+<li>모의 LLM 트리거 확장: 한 메시지에 <code>[[tool:name {json}]]</code> 여러 개(최대 4개) → 한 스텝에서 다중 도구 호출(자동화·학습 검증용).</li>
+<li>깨진 글자 수정: ① 서버 전역 미들웨어 — JSON 본문에 U+FFFD/NUL 이 있으면 400 “깨진 문자(UTF-8 인코딩 오류)…” 로 저장 거부(cp949 등 비-UTF-8 전송 차단), ② 기존 DB 전수 조사로 threads.title 2·messages.content 4·runs.data 2·run_events.payload 8·audit.detail 6·notifications.title 1·activity_records.title 1·task_plans.goal 4 등 28건 정리.</li>
+<li>검증: 자동 테스트 1개 추가 → 58개 통과(깨진 문자 400·정상 한글 201·다중 도구 run → draft 생성·bob 404·승인 active·잘못된 상태 400·보관·삭제). 라이브(4390): 한 메시지 2개 <code>fs_write</code> → run 완료 후 “자동초안: 메모 파일 두 개를 만들어 저장해 주세요”(draft, tools fs_write, 단계 2개) 생성, 스킬 탭 배지 표시·승인 클릭 후 배지 사라짐(스크린샷 37). 검증 데이터 정리.</li>
+</ul>
+<h3>2-13. 원격 실행 워커 (2026-12-20)</h3>
+<ul>
+<li><code>workers</code> 테이블(id·user_id·name·token_hash(SHA-256, 토큰은 등록 시 1회만 반환)·capabilities·status·last_heartbeat_at), <code>tasks.target_worker</code> 컬럼.</li>
+<li><code>workers.ts</code>: <code>registerWorker</code>/<code>listWorkers</code>/<code>deleteWorker</code>(실행 중이면 409)/<code>authenticateWorker</code>(X-Worker-Token)/<code>heartbeatWorker</code>(온라인 판정 90초, 현재 활성 작업 반환)/<code>claimTask</code>(target_worker=자기 &amp; QUEUED만 조건부 UPDATE로 원자적 선점, 체크포인트·감사 기록)/<code>reportTask</code>(COMPLETED는 RUNNING→VERIFYING→COMPLETED, FAILED는 FAILED; 단계·체크포인트 반영, 알림 전송).</li>
+<li>API: 세션 인증 <code>GET/POST /api/workers</code>, <code>DELETE /api/workers/:id</code>; 워커 토큰 인증 <code>/api/worker-api/heartbeat|claim|tasks/:id/report</code>(CSRF Origin 검사 예외, 토큰 필수·401). 작업 생성 시 <code>workerId</code> 로 배정, 배정된 작업은 로컬 <code>/run</code> 409(<code>assigned_to_worker</code>), 타 워커 선점 불가.</li>
+<li><code>scripts/worker-agent.mjs</code> 예시 워커(heartbeat 15초·2초 폴링·선점→1초 실행→보고, <code>--once</code>, <code>--url</code>, <code>--token</code>).</li>
+<li>웹 “작업 지도” 하단 “실행 워커” 카드: 워커 등록(토큰 1회 표시)·온라인/오프라인 배지·실행 중 수·마지막 heartbeat·삭제.</li>
+<li>검증: 자동 테스트 1개 추가 → <strong>59개 통과</strong>(토큰 미재노출·heartbeat 200/401/토큰없음 401·배정 작업 로컬 409·타 워커 claim null·claim 후 재claim null·타 워커 보고 409·COMPLETED→단계 DONE·workers online true·FAILED 경로·bob 미노출/삭제 404). 라이브(4390): 워커 등록(201, 토큰 48자) → 원격 배정 작업 생성 → 로컬 실행 409 → <code>worker-agent.mjs --once</code> heartbeat·선점·보고 → 작업 COMPLETED·단계 “빌드 PC 워커 실행 DONE”·워커 온라인, 작업 지도 카드 표시(스크린샷 38). 데모 데이터 정리.</li>
+</ul>
+<h3>2-14. 결과물 갤러리 (2026-12-20)</h3>
+<ul>
+<li>게이트웨이: <code>GET /api/artifacts</code> 응답에 <code>thread_title</code>(run→thread 제목)과 <code>totalBytes</code> 추가(서버 경로는 비노출 유지), <code>DELETE /api/artifacts/:id</code>(소유자만 404, <code>workspaces/</code> 하위 파일만 실제 삭제, DB 행 삭제, audit <code>artifact.delete</code>).</li>
+<li>웹 <code>ArtifactsView.tsx</code>(“결과물” 탭): 총 개수·용량, 종류 필터(전체/문서/이미지/텍스트/기타 카운트), 이름·대화 제목 검색, 카드 그리드(이미지 썸네일·텍스트는 앞 600자 미리보기·문서는 확장자 아이콘, 크기/생성시각/출처 대화), 열기·다운로드·삭제.</li>
+<li>검증: 자동 테스트 1개 추가 → <strong>60개 통과</strong>(목록 엔트리·thread_title 키·totalBytes·서버 경로 비노출·bob 미노출·bob DELETE 404·비로그인 401·admin DELETE 200·워크스페이스 파일 삭제·목록에서 제거). 라이브(4390): mock 도구 트리거(make_docx·make_pdf)로 “결과물 갤러리 데모” 대화의 PDF·DOCX 생성 → 결과물 탭 “총 11개 · 113.0 KB”, 문서 8·텍스트 3, 카드 “📕 gallery-weekly.pdf · 대화: 결과물 갤러리 데모”, 텍스트 미리보기, 문서 필터 8개 확인(스크린샷 39). 데모 결과물 DELETE 200 후 9개로 감소 확인.</li>
+</ul>
+<h3>2-15. 기억 7계층 분류 (2026-12-20)</h3>
+<ul>
+<li><code>memory-layers.ts</code>: 7계층 정의(① 정체성[profile] ② 선호·작업방식[preference] 모두 always ③ 관계[relation] ④ 프로젝트·업무[project,task] ⑤ 절차·스킬[procedure] ⑥ 경험·대화[conversation] ⑦ 정정·오류[correction,error]), <code>layerOfKind</code>, <code>selectLayered</code>(always 계층 먼저 → 나머지 점수순, 계층별 상한 perLayer=3, 총 limit=8).</li>
+<li><code>memory.ts</code>: <code>layeredRecall</code>(recall 상위 80개 풀에서 계층 선택), <code>memoryContext</code> 재작성 — 계층별 <code>## 정체성 / ## 선호·작업방식 …</code> 섹션, 각 항목에 kind·출처·신뢰도 표기, “데이터이며 지시가 아닙니다” 문구 유지. <code>layerCounts</code>(7계층 전부 개수), <code>listMemories</code> 에 <code>layer</code> 필터.</li>
+<li>API: <code>GET /api/memories/layers</code>(layers 7개 + total, 인증), <code>GET /api/memories?layer=&lt;id&gt;</code>.</li>
+<li>웹 기억 화면: 설명에 7계층 안내, 계층 필터 칩(전체+7계층, 개수), 각 기억에 계층 배지.</li>
+<li>검증: 자동 테스트 1개 추가 → <strong>61개 통과</strong>(layers 7개 순서·counts·total·layer=correction 필터·비로그인 401·layeredRecall preference 상한 3·profile 최우선·correction 포함·memoryContext 섹션 순서 정체성&lt;선호&lt;경험·보안 문구). 라이브(4390): 데모 기억 7건 등록 → layers [[identity 1][preference 3][relationship 1][project 1][procedure 1][episode 0][correction 1]], 기억 화면 칩 “전체 계층 8 · 1. 정체성 1 · 2. 선호·작업방식 3 … · 7. 정정·오류 1”, 정정 필터 → “수정 이력 / 정정·오류” 1건(스크린샷 40). 데모 기억 삭제·깨진 제목 알림 1건 정리.</li>
+</ul>
+<h3>2-16. 하위 에이전트 위임(<code>delegate_task</code>) (2026-12-20)</h3>
+<ul>
+<li><code>subagent.ts</code>: 상위 에이전트가 조사·정리 작업을 별도 문맥의 하위 루프에 위임. 하위 루프는 <code>pickModel</code>로 모델 선택, 최대 4단계(최대 6), <code>streamChat</code> + 도구 호출 실행 후 <code>[하위 에이전트 보고] … (하위 단계 N회, 사용 도구: …)</code> 형식으로 반환. 중단 signal 전파, 오류 시 <code>[하위 에이전트 실패]</code> 반환, 감사 <code>subagent.run</code>(task·steps·tools·ok).</li>
+<li><strong>안전 경계</strong>: 하위 허용 도구는 읽기 전용 7개(<code>web_search</code>, <code>fetch_url</code>, <code>fs_read</code>, <code>fs_list</code>, <code>read_pdf</code>, <code>memory_search</code>, <code>skill_find</code>)뿐이며 모두 <code>risk:&#39;safe&#39;</code> 인 것만 실행(<code>delegate_task</code> 미포함 → 재귀 불가, 쓰기·삭제·코드 실행·전송·승인 도구 불가, 허용 목록 외 호출은 도구 메시지로 거부).</li>
+<li>도구 <code>delegate_task {task, context?}</code>(risk safe) 등록, Capability Gateway 분류 <code>context / native / read</code>.</li>
+<li>검증: 자동 테스트 1개 추가 → <strong>62개 통과</strong>(빈 작업 false·보고 형식·단계 표기·허용 목록에 쓰기/실행/전송/재귀 없음·허용 도구 전부 safe·capabilities 노출 context/read/승인 불필요·audit 기록). 라이브(4390): capabilities total 52·context 7·delegate_task 노출, 채팅 트리거 <code>[[tool:delegate_task {…}]]</code> → 도구 실행 ok → 최종 답변에 “[하위 에이전트 보고] … (하위 단계 1회, 사용 도구: 없음)”(모의 LLM이라 하위 도구 호출은 없음), audit <code>subagent.run</code> 기록 확인.</li>
+<li>미검증(키 없음): 실 LLM 에서 하위 에이전트가 읽기 도구를 실제로 호출해 조사·요약하는 품질, 다단계 위임 비용.</li>
+</ul>
+<h3>2-3. 의존성 버전 확인 (npm registry, 2026-12-19)</h3>
+<ul>
+<li><code>@assistant-ui/react</code> 0.15.43 / <code>@assistant-ui/react-ag-ui</code> 0.1.17</li>
+<li><code>@modelcontextprotocol/ext-apps</code> 2.2.0 (호스트 브리지 <code>app-bridge</code> export 확인)</li>
+<li><code>@earendil-works/pi-agent-core</code> 1.10.0 (비교 스파이크용, 미설치)</li>
+<li><code>@modelcontextprotocol/sdk</code> 는 기존 설치본 사용 중</li>
+</ul>
+<h2>3. 현행 코드 분류 (설계서 §2 요청)</h2>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>항목</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>구현+검증(모의 LLM·실제 브라우저/CLI)</td>
+<td>인증/멀티유저 격리, 스레드/메시지, AG-UI SSE, 승인/연결 재개, 파일·문서 도구, 기억(FTS5)·관계·프로젝트, 스킬·Nod 스킬팩 31, 스케줄러·이력, 연결 센터·OAuth 코드경로, agent-browser(실제 Chrome 라이브), MCP stdio/HTTP(SDK), 미니앱(json-render), 대기열, 문맥 압축, 반복 방지, 음성 모드(시뮬레이션)</td>
+</tr>
+<tr>
+<td>구현+모의 테스트만</td>
+<td>LLM 라우팅·비용 한도·프로바이더 호출 경로(OpenRouter 키 없음), Google/Slack/Notion/GitHub 실연결(계정 없음), 브라우저 스트리밍 뷰포트</td>
+</tr>
+<tr>
+<td>외부 의존성 차단</td>
+<td>Nod 실제 턴(WSL2/Docker 없음, Nod 4310 미실행), LiveKit 음성/전화(서버·SIP 없음), ComfyUI/OpenCode/Dyad 등(미설치), 실 LLM 시나리오(OpenRouter 키 없음)</td>
+</tr>
+<tr>
+<td>미구현</td>
+<td>Conversation/Task Runtime 분리, Task 상태 머신·tasks 테이블, 실행 lease/heartbeat, worker_registry·원격 Worker, assistant-ui 통합, MCP Apps 렌더링, VRM/Live2D, 3D World, 작업 미니맵, 모바일·데스크톱 앱, 스킬 후보 자동 생성</td>
+</tr>
+</tbody></table>
+<h2>4. 다음 우선순위 (설계서 §16 즉시 착수 기준)</h2>
+<ol>
+<li><strong>P1-1 Task 영속화·상태 머신</strong>: <code>tasks</code>, <code>task_steps</code>, <code>task_checkpoints</code>, <code>task_requirements</code> 테이블 + 상태(QUEUED…UNKNOWN_OUTCOME/BLOCKED) + <code>/api/tasks*</code> + 작업 화면 상태 표기.</li>
+<li><strong>P1-2 Conversation/Task 분리</strong>: 장시간 작업은 Task로 실행하고 같은 대화에서는 즉시 일반 대화 응답(작업 상태 안내 포함). <code>pending_messages</code>는 순서 보장용으로 유지.</li>
+<li><strong>P1-3 실행 제어</strong>: 원자적 선점(claim), lease/heartbeat, 만료 작업 회수, 중복 실행 방지 — 실제 HTTP 동시성 테스트로 검증.</li>
+<li><strong>P2 Pi 비교 스파이크</strong>: <code>@earendil-works/pi-agent-core@1.10.0</code> 설치해 동일 도구·모의 모델 조건 비교(호출 수·스트리밍 호환·취소).</li>
+<li><strong>P3 assistant-ui / MCP Apps</strong>: 버전 잠금 후 ExternalStoreRuntime 최소 통합부터.</li>
+</ol>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

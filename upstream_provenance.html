@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>원본 출처 기록 (UPSTREAM_PROVENANCE) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>원본 출처 기록 (UPSTREAM_PROVENANCE)</h1>
+<h2>1. 초기 3개 저장소 (수정 없음, <code>upstream/</code>에 그대로 보존)</h2>
+<table>
+<thead>
+<tr>
+<th>이름</th>
+<th>URL</th>
+<th>커밋 SHA</th>
+<th>브랜치</th>
+<th>클론일</th>
+<th>라이선스</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>nod</td>
+<td><a href="https://github.com/n8n-io/nod">https://github.com/n8n-io/nod</a></td>
+<td>0e04b9c609823b5c6092ea695623b1bbf8008700</td>
+<td>main</td>
+<td>2026-12-19</td>
+<td>Apache-2.0 (+NOTICE)</td>
+</tr>
+<tr>
+<td>openfuse</td>
+<td><a href="https://github.com/CopilotKit/openfuse">https://github.com/CopilotKit/openfuse</a></td>
+<td>40b772eea1684535e26219901ca54fac3ddf9bbb</td>
+<td>main</td>
+<td>2026-12-19</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>openbot</td>
+<td><a href="https://github.com/CopilotKit/OpenBot">https://github.com/CopilotKit/OpenBot</a></td>
+<td>4b74fddda3d52c85a6709778eea352a50577d295</td>
+<td>main</td>
+<td>2026-12-19</td>
+<td>MIT</td>
+</tr>
+</tbody></table>
+<h2>2. 오픈소스 재사용 전략으로 추가 클론 (2026-12-19, <code>--depth 1</code>)</h2>
+<p>클론 스크립트: <code>.local/clone-extra.sh</code>, 결과: <code>upstream/clones.txt</code>. 아래 SHA는 클론 시점 HEAD.</p>
+<table>
+<thead>
+<tr>
+<th>이름</th>
+<th>URL</th>
+<th>커밋 SHA</th>
+<th>라이선스</th>
+<th>상태/용도</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>agent-browser</td>
+<td><a href="https://github.com/vercel-labs/agent-browser">https://github.com/vercel-labs/agent-browser</a></td>
+<td>bc164e7293773c52daa7444d79984543099a5c2f</td>
+<td>Apache-2.0</td>
+<td><strong>사용 중</strong>: npm <code>agent-browser@0.45.1</code> 설치, CLI를 브라우저 엔진으로 채택</td>
+</tr>
+<tr>
+<td>playwright-mcp</td>
+<td><a href="https://github.com/microsoft/playwright-mcp">https://github.com/microsoft/playwright-mcp</a></td>
+<td>8725bb0ab6791d126c60561ba9c78b2782fe7779</td>
+<td>Apache-2.0</td>
+<td>대체 브라우저 Provider 후보</td>
+</tr>
+<tr>
+<td>openclaw</td>
+<td><a href="https://github.com/openclaw/openclaw">https://github.com/openclaw/openclaw</a></td>
+<td>(클론 진행 중 — <code>clones.txt</code>)</td>
+<td>MIT</td>
+<td>agent-core 이식 후보</td>
+</tr>
+<tr>
+<td>mastra</td>
+<td><a href="https://github.com/mastra-ai/mastra">https://github.com/mastra-ai/mastra</a></td>
+<td><code>clones.txt</code></td>
+<td>—</td>
+<td>워크플로 (<code>@mastra/core</code>) 후보</td>
+</tr>
+<tr>
+<td>opendots</td>
+<td><a href="https://github.com/CopilotKit/OpenDots">https://github.com/CopilotKit/OpenDots</a></td>
+<td><code>clones.txt</code></td>
+<td>—</td>
+<td>개인 비서 UI 후보 (OpenBot 통합 안내)</td>
+</tr>
+<tr>
+<td>json-render</td>
+<td><a href="https://github.com/vercel-labs/json-render">https://github.com/vercel-labs/json-render</a></td>
+<td><code>clones.txt</code></td>
+<td>Apache-2.0</td>
+<td>미니앱 렌더링 후보</td>
+</tr>
+<tr>
+<td>mcp-apps</td>
+<td><a href="https://github.com/modelcontextprotocol/ext-apps">https://github.com/modelcontextprotocol/ext-apps</a></td>
+<td><code>clones.txt</code></td>
+<td>—</td>
+<td>MCP Apps Host 후보</td>
+</tr>
+<tr>
+<td>dyad</td>
+<td><a href="https://github.com/dyad-sh/dyad">https://github.com/dyad-sh/dyad</a></td>
+<td><code>clones.txt</code></td>
+<td>— (<code>src/pro</code> 제외)</td>
+<td>앱 빌더 후보</td>
+</tr>
+<tr>
+<td>airi</td>
+<td><a href="https://github.com/moeru-ai/airi">https://github.com/moeru-ai/airi</a></td>
+<td><code>clones.txt</code></td>
+<td>MIT (에셋 별도)</td>
+<td>캐릭터/음성 후보</td>
+</tr>
+<tr>
+<td>livekit-agents</td>
+<td><a href="https://github.com/livekit/agents">https://github.com/livekit/agents</a></td>
+<td><code>clones.txt</code></td>
+<td>—</td>
+<td>음성 에이전트 후보</td>
+</tr>
+<tr>
+<td>outbound-caller</td>
+<td><a href="https://github.com/livekit-examples/outbound-caller-python">https://github.com/livekit-examples/outbound-caller-python</a></td>
+<td><code>clones.txt</code></td>
+<td>MIT</td>
+<td>전화 대행 후보</td>
+</tr>
+</tbody></table>
+<h3>2-1. blobless + sparse 클론 완료분 (<code>.local/clone-extra2.sh</code>, 2026-12-19)</h3>
+<table>
+<thead>
+<tr>
+<th>이름</th>
+<th>커밋 SHA</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>openclaw</td>
+<td>d02a4c2cf99985a979faf5f3ae5676aaf85e8135</td>
+<td>packages/agent-core, src/agents</td>
+</tr>
+<tr>
+<td>opendots</td>
+<td>2f2884dfddc668e0496c0dc22707843fbc6292e7</td>
+<td>src/</td>
+</tr>
+<tr>
+<td>json-render</td>
+<td>de53b44e40a75f3908eac3eac7aa5ef4763c415a</td>
+<td>packages/, examples/</td>
+</tr>
+<tr>
+<td>mcp-apps</td>
+<td>26ea01ca58813901c7af92a801b7752ca4ef8537</td>
+<td>examples/ (basic-host)</td>
+</tr>
+<tr>
+<td>mastra</td>
+<td>4fb41bc3e047ee5b735f7763747c727818a87efa</td>
+<td>packages/core/src</td>
+</tr>
+<tr>
+<td>dyad</td>
+<td>ca3dce0861ec211ab7f0c1782ed6d5262a35cd0e</td>
+<td>src/chat_stream, app_run, preview_iframe, prompts (<code>src/pro</code> 제외)</td>
+</tr>
+<tr>
+<td>airi</td>
+<td>59f0d40895c02357f71f2c5361e59485204b1fc8</td>
+<td>MIT (에셋 별도 라이선스)</td>
+</tr>
+<tr>
+<td>livekit-agents</td>
+<td>35ad2fe58cfece5de1b05b0d4d8036a86267e4e2</td>
+<td>LICENSE 확인</td>
+</tr>
+<tr>
+<td>outbound-caller</td>
+<td>cee95d2aa56d457db50185b8036510689432b159</td>
+<td>MIT</td>
+</tr>
+</tbody></table>
+<p>→ 2026-12-19 기준 추가 11개 저장소 클론 전부 완료(<code>upstream/clones.txt</code>, <code>upstream/clones2.txt</code>).</p>
+<h2>3. 이식/재사용 코드 추적</h2>
+<table>
+<thead>
+<tr>
+<th>통합 위치</th>
+<th>원본</th>
+<th>원본 파일</th>
+<th>수정 여부</th>
+<th>변경 사유</th>
+<th>연결 모듈</th>
+<th>테스트</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>apps/gateway/src/browser.ts</code></td>
+<td>agent-browser (bc164e72)</td>
+<td><code>bin/agent-browser.js</code> (CLI), <code>skill-data/core/SKILL.md</code>, <code>references/commands.md</code></td>
+<td>원본 무수정, 어댑터만 작성</td>
+<td>승인 게이트·인수 화이트리스트·사용자별 세션·SSRF 차단을 Gateway 정책에 묶기 위함</td>
+<td><code>tool-registry.ts</code>, <code>intent.ts</code></td>
+<td><code>test/core.test.ts</code>(등록·승인·검증), <code>test/browser-live.mts</code>(실브라우저)</td>
+</tr>
+<tr>
+<td><code>apps/gateway/src/browser.ts</code> 도구 설명</td>
+<td>agent-browser</td>
+<td><code>skill-data/core/SKILL.md</code></td>
+<td>요약 반영</td>
+<td>LLM이 스냅샷→@ref 워크플로를 따르도록</td>
+<td><code>intent.ts</code></td>
+<td>라이브 테스트</td>
+</tr>
+<tr>
+<td><code>apps/gateway/src/upstream-skills.ts</code> + <code>upstream_skills</code> 테이블</td>
+<td>Nod (0e04b9c6)</td>
+<td><code>src/runtime/skills/*/SKILL.md</code> (31개 팩) + <code>references/*.md</code></td>
+<td>본문은 발췌(최대 40줄)해 스킬 단계로 변환, 원문 보관</td>
+<td>사용자 스킬 DB에 등록할 때 단계 목록으로 변환</td>
+<td><code>skills.ts</code>(saveSkill), <code>server.ts</code> <code>/api/upstream-skills*</code>, <code>UpstreamSkills.tsx</code></td>
+<td><code>core.test.ts</code> Phase 3 테스트, 브라우저 확인</td>
+</tr>
+<tr>
+<td><code>apps/gateway/src/mcp.ts</code> + <code>mcp_servers</code>/<code>mcp_tools</code></td>
+<td>@modelcontextprotocol/sdk (npm)</td>
+<td><code>client/index.js</code>, <code>client/stdio.js</code>, <code>client/streamableHttp.js</code></td>
+<td>원본 패키지 무수정, 어댑터만 작성</td>
+<td>공식 SDK를 그대로 사용해 프로토콜 재구현 방지. 명령 화이트리스트·승인 정책은 Gateway 정책</td>
+<td><code>tool-registry.ts</code>, <code>server.ts</code> <code>/api/mcp*</code>, <code>McpSection.tsx</code></td>
+<td><code>core.test.ts</code> Phase 4-3, <code>test/fixtures/mcp-echo-server.mjs</code></td>
+</tr>
+<tr>
+<td><code>apps/gateway/src/miniapps.ts</code>, <code>apps/web/src/miniapps/*</code>, <code>MiniAppsView.tsx</code></td>
+<td>json-render (de53b44e)</td>
+<td>npm 패키지 <code>@json-render/core</code>, <code>@json-render/react</code> (0.24.0), <code>schema</code> export</td>
+<td>카탈로그 12개 컴포넌트는 자체 정의, 엔진·렌더러·상태 바인딩은 패키지 그대로</td>
+<td>스펙 생성·검증·저장은 제품 기능이므로 자체 구현</td>
+<td><code>tool-registry.ts</code>, <code>server.ts</code> <code>/api/miniapps*</code>, <code>intent.ts</code></td>
+<td><code>core.test.ts</code> Phase 7, <code>.local/verify-miniapp.mjs</code>, 스크린샷 21</td>
+</tr>
+<tr>
+<td><code>apps/gateway/src/repeat-guard.ts</code></td>
+<td>OpenClaw (d02a4c2c)</td>
+<td><code>packages/agent-core/src/tool-repeat-guard.ts</code></td>
+<td>로직 이식(내부 훅·projection 제외), 문구 한국어화</td>
+<td>모델의 동일 도구 반복 호출로 인한 낭비/루프 방지</td>
+<td><code>runtime.ts</code> runLoop</td>
+<td><code>core.test.ts</code> repeat-guard 테스트</td>
+</tr>
+<tr>
+<td>(미이식)</td>
+<td>OpenFuse/OpenDots/OpenBot UI</td>
+<td><code>apps/mobile/src/*</code>, <code>app/src/components/*</code></td>
+<td>—</td>
+<td>Phase 4~6 예정</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p>원본 코드의 저작권·라이선스 고지는 <code>upstream/</code> 및 <code>THIRD_PARTY_NOTICES.md</code>에 유지합니다. (<code>agent-browser</code> Apache-2.0 — NOTICE 요구사항 준수를 위해 <code>upstream/agent-browser/LICENSE</code> 보존, 배포 시 고지문 첨부 필요)</p>
+<h2>V4 지령 기준 실제 사용 현황 (2026-12-21)</h2>
+<table>
+<thead>
+<tr>
+<th>저장소</th>
+<th>사용 방식</th>
+<th>버전/커밋</th>
+<th>라이선스</th>
+<th>통합 위치</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>assistant-ui/assistant-ui</td>
+<td>공식 npm 패키지</td>
+<td><code>@assistant-ui/react</code> 0.15.44</td>
+<td>MIT</td>
+<td><code>apps/web/src/App.tsx</code>, <code>components/AssistantFeed.tsx</code>, <code>hooks/useRunStream.ts</code></td>
+</tr>
+<tr>
+<td>vercel-labs/json-render</td>
+<td>공식 npm 패키지</td>
+<td><code>@json-render/core</code>·<code>@json-render/react</code> 0.24.0</td>
+<td>Apache-2.0</td>
+<td><code>apps/gateway/src/miniapps.ts</code>, 미니앱 렌더링</td>
+</tr>
+<tr>
+<td>vercel-labs/agent-browser</td>
+<td>공식 npm 패키지</td>
+<td><code>agent-browser</code> 0.45.1 (bc164e72)</td>
+<td>Apache-2.0</td>
+<td><code>apps/gateway/src/browser.ts</code></td>
+</tr>
+<tr>
+<td>modelcontextprotocol/ext-apps</td>
+<td>공식 npm 패키지</td>
+<td><code>@modelcontextprotocol/ext-apps</code> 2.2.0</td>
+<td>—</td>
+<td>MCP Apps 샌드박스 프록시</td>
+</tr>
+<tr>
+<td>n8n-io/nod</td>
+<td>원본을 로컬 <code>upstream/nod</code>에 blobless·sparse 체크아웃(코드 복사 없음)</td>
+<td><code>0e04b9c609823b5c6092ea695623b1bbf8008700</code></td>
+<td>Apache-2.0</td>
+<td>스킬 임포터 테스트(<code>upstream-skills.ts</code>), <code>src/runtime/skills</code> 31팩</td>
+</tr>
+<tr>
+<td>xyflow/xyflow</td>
+<td>공식 npm 패키지</td>
+<td><code>@xyflow/react</code> 13.1.0</td>
+<td>MIT</td>
+<td><code>apps/web/src/components/WorkMapView.tsx</code> (작업 그래프)</td>
+</tr>
+<tr>
+<td>puckeditor/puck</td>
+<td>공식 npm 패키지</td>
+<td><code>@puckeditor/core</code> 0.24.3</td>
+<td>MIT</td>
+<td><code>apps/web/src/miniapps/puck.tsx</code>(설정·스펙 변환), <code>components/PuckMiniAppEditor.tsx</code></td>
+</tr>
+</tbody></table>
+<p>아직 가져오지 않은 후보: Pi, OpenClaw, Promptfoo, Nod Evals(<code>evals/src/</code>), Mem0, sqlite-vec. (V4 §3·§11·§13) — 선행 조건 확인 후 필요한 모듈만 이식한다.</p>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

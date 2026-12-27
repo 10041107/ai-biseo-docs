@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Integration map · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Integration map</h1>
+<p>각 요구 기능이 어느 쪽에서 와서 어디에 연결되는지 정리합니다.</p>
+<table>
+<thead>
+<tr>
+<th>기능 영역</th>
+<th>원천</th>
+<th>연결 방식</th>
+<th>파일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>자연어 의도 해석</td>
+<td>Nod(우선) / 내장 런타임</td>
+<td>엔진 선택 후 단일 실행</td>
+<td><code>runtime.ts</code>, <code>nod.ts</code>, <code>server.ts chooseEngine</code></td>
+</tr>
+<tr>
+<td>대화 세션</td>
+<td>AI 비서 자체</td>
+<td><code>threads</code> + <code>messages</code> (Nod 사용 시 <code>nod_thread_id</code> 매핑)</td>
+<td><code>db.ts</code>, <code>server.ts</code>, <code>nod.ts</code></td>
+</tr>
+<tr>
+<td>관련 기억 검색</td>
+<td>Nod memory 개념 → AI 비서 구현</td>
+<td>실행 전 <code>memoryContext()</code>를 시스템 프롬프트에 주입</td>
+<td><code>memory.ts</code>, <code>runtime.ts</code></td>
+</tr>
+<tr>
+<td>관련 스킬 검색</td>
+<td>Nod learned-skills 개념 → AI 비서 구현</td>
+<td>실행 전 <code>skillContext()</code> 주입</td>
+<td><code>skills.ts</code>, <code>runtime.ts</code></td>
+</tr>
+<tr>
+<td>실행 이벤트</td>
+<td>Nod <code>/api/events</code> + <code>/api/state</code> / 내장 런타임</td>
+<td>AG-UI 표준 이벤트로 매핑, <code>run_events</code>에 영속화 후 SSE</td>
+<td><code>agui.ts</code>, <code>nod.ts</code>, <code>runtime.ts</code></td>
+</tr>
+<tr>
+<td>AG-UI 어댑터</td>
+<td>AI 비서 자체</td>
+<td>아래 이벤트 매핑 표</td>
+<td><code>agui.ts</code></td>
+</tr>
+<tr>
+<td>도구 실행</td>
+<td>AI 비서 도구 18종</td>
+<td>승인 게이트 통과 후 실행, 결과 이벤트 기록</td>
+<td><code>tools.ts</code></td>
+</tr>
+<tr>
+<td>브라우저 조작</td>
+<td>Nod(사용 시 위임)</td>
+<td>내장: 검색/읽기/다운로드만</td>
+<td><code>tools.ts</code>, <code>nod.ts</code></td>
+</tr>
+<tr>
+<td>컴퓨터 조작</td>
+<td>Nod(사용 시 위임)</td>
+<td>내장: 샌드박스 폴더 + Python/Node</td>
+<td><code>tools.ts</code></td>
+</tr>
+<tr>
+<td>사용자 승인</td>
+<td>Nod Trust 사상 → AI 비서 구현</td>
+<td><code>risk=approval</code> 도구는 run 정지 → 결정 시 같은 runId 재개</td>
+<td><code>runtime.ts decideApproval</code>, <code>server.ts</code></td>
+</tr>
+<tr>
+<td>비용 관리</td>
+<td>Nod model_usage 사상 → AI 비서 구현</td>
+<td>호출 후 usage 원장 기록, 실행 전 예산 확인</td>
+<td><code>llm.ts</code>, <code>models.ts</code></td>
+</tr>
+<tr>
+<td>스케줄러</td>
+<td>Nod schedules 사상 → AI 비서 구현</td>
+<td>30초 틱, 슬롯 PK 중복 방지, <code>dispatchRun(source=&#39;schedule&#39;)</code></td>
+<td><code>scheduler.ts</code>, <code>server.ts</code></td>
+</tr>
+<tr>
+<td>채팅/작업/기억/스킬/예약/설정/관리자 UI</td>
+<td>OpenFuse 정보구조 참고 → AI 비서 구현</td>
+<td>단일 React 앱</td>
+<td><code>apps/web/src/App.tsx</code></td>
+</tr>
+<tr>
+<td>실시간 작업 상태 UI</td>
+<td>OpenFuse 패턴</td>
+<td>EventSource + 재연결 replay</td>
+<td><code>App.tsx ChatView</code>, <code>agui.ts sseFromRun</code></td>
+</tr>
+<tr>
+<td>인터랙티브 카드</td>
+<td>OpenFuse 패턴</td>
+<td>도구 카드 / 승인 카드 / 결과물 칩</td>
+<td><code>App.tsx</code></td>
+</tr>
+<tr>
+<td>대화 스레드 저장(외부 키 제거)</td>
+<td>OpenFuse 의존성 분석 → AI 비서 대체</td>
+<td>자체 API: 목록/생성/조회/제목/보관/삭제/검색/이벤트 재생</td>
+<td><code>server.ts</code></td>
+</tr>
+<tr>
+<td>사용자 인증/권한</td>
+<td>AI 비서 자체</td>
+<td>scrypt, 세션 쿠키, admin/user</td>
+<td><code>auth.ts</code></td>
+</tr>
+<tr>
+<td>외부 에이전트 연결</td>
+<td>OpenBot 참고(어댑터 패턴)</td>
+<td>Nod HTTP/SSE 어댑터 구현</td>
+<td><code>nod.ts</code></td>
+</tr>
+<tr>
+<td>데이터 통합</td>
+<td>AI 비서 자체</td>
+<td>SQLite, 모든 쿼리 user_id 스코프</td>
+<td><code>db.ts</code></td>
+</tr>
+</tbody></table>
+<h2>Nod → AG-UI 이벤트 매핑</h2>
+<table>
+<thead>
+<tr>
+<th>Nod 관찰</th>
+<th>AG-UI 이벤트</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>POST /api/messages</code> 수락</td>
+<td><code>RUN_STARTED</code>, <code>STATE_SNAPSHOT{status:&#39;running&#39;, engine:&#39;nod&#39;}</code></td>
+<td></td>
+</tr>
+<tr>
+<td>SSE <code>delta{streamId,text}</code></td>
+<td><code>TEXT_MESSAGE_START</code> → <code>TEXT_MESSAGE_CONTENT</code>(delta마다)</td>
+<td>streamId→messageId</td>
+</tr>
+<tr>
+<td>SSE <code>delta{done:true}</code></td>
+<td><code>TEXT_MESSAGE_END</code></td>
+<td></td>
+</tr>
+<tr>
+<td>SSE <code>refresh</code> → <code>/api/state</code> 새 assistant 메시지</td>
+<td><code>CUSTOM biseo.final_text</code>(최종 텍스트)</td>
+<td>스트림 누락 시 보정</td>
+</tr>
+<tr>
+<td>새 메시지의 도구 호출 목록</td>
+<td><code>TOOL_CALL_START/ARGS/END</code> (+<code>TOOL_CALL_RESULT</code>)</td>
+<td>필드 방어적 파싱</td>
+</tr>
+<tr>
+<td><code>activity</code></td>
+<td><code>CUSTOM biseo.activity</code></td>
+<td>최근 20개</td>
+</tr>
+<tr>
+<td>승인 presentation / verificationRequests</td>
+<td><code>CUSTOM biseo.nod_approval</code>, <code>biseo.nod_verification</code></td>
+<td>관리자 선택 API 별도</td>
+</tr>
+<tr>
+<td>턴 waiting(question)</td>
+<td><code>CUSTOM biseo.question</code> → <code>RUN_FINISHED{status:&#39;waiting_input&#39;}</code></td>
+<td></td>
+</tr>
+<tr>
+<td>턴 completed/failed</td>
+<td><code>RUN_FINISHED{status}</code> / <code>RUN_ERROR</code></td>
+<td>run 상태 저장</td>
+</tr>
+<tr>
+<td>폴링 실패</td>
+<td><code>CUSTOM biseo.warning{nod_poll_failed}</code></td>
+<td>계속 재시도</td>
+</tr>
+</tbody></table>
+<h2>내장 런타임 → AG-UI 이벤트 매핑</h2>
+<table>
+<thead>
+<tr>
+<th>내장 동작</th>
+<th>AG-UI 이벤트</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>run 시작</td>
+<td><code>RUN_STARTED</code>, <code>STATE_SNAPSHOT</code></td>
+</tr>
+<tr>
+<td>스텝 시작/종료</td>
+<td><code>STEP_STARTED{stepName:&#39;step-N&#39;}</code>, <code>STEP_FINISHED</code></td>
+</tr>
+<tr>
+<td>사고 과정(reasoning)</td>
+<td><code>REASONING_MESSAGE_START/CONTENT/END</code></td>
+</tr>
+<tr>
+<td>최종/중간 텍스트</td>
+<td><code>TEXT_MESSAGE_START/CONTENT(delta)/END</code></td>
+</tr>
+<tr>
+<td>도구 호출</td>
+<td><code>TOOL_CALL_START</code>, <code>TOOL_CALL_ARGS</code>(전체 인수 1회), <code>TOOL_CALL_END</code></td>
+</tr>
+<tr>
+<td>도구 상태(실행중/완료/실패/거절)</td>
+<td><code>CUSTOM biseo.tool</code></td>
+</tr>
+<tr>
+<td>도구 결과</td>
+<td><code>TOOL_CALL_RESULT</code></td>
+</tr>
+<tr>
+<td>결과물</td>
+<td><code>CUSTOM biseo.artifact{id,name,mime,size,url}</code></td>
+</tr>
+<tr>
+<td>승인 요청</td>
+<td><code>CUSTOM biseo.approval{approvalId,runId,tool,args,summary}</code> → <code>RUN_FINISHED{status:&#39;awaiting_approval&#39;}</code></td>
+</tr>
+<tr>
+<td>승인 결정</td>
+<td><code>CUSTOM biseo.approval_result</code>, (승인 시) 도구 실행 이벤트 → 재개</td>
+</tr>
+<tr>
+<td>상태 변화</td>
+<td><code>STATE_DELTA</code> (replace /status, /steps)</td>
+</tr>
+<tr>
+<td>오류</td>
+<td><code>RUN_ERROR{message,code}</code></td>
+</tr>
+</tbody></table>
+<h2>이벤트 재연결·복구</h2>
+<ul>
+<li>모든 이벤트는 <code>run_events(run_id, seq, type, payload)</code>에 기록. SSE는 <code>id: &lt;seq&gt;</code>를 보내고 <code>Last-Event-ID</code>(또는 <code>?after=</code>) 이후만 재생합니다.</li>
+<li>클라이언트는 <code>awaiting_approval</code>로 끝난 스트림을 닫고, 승인 결정 직후 같은 runId로 다시 연결해 후속 이벤트(더 큰 seq)를 받습니다.</li>
+<li>서버 재시작: <code>recoverRuns()</code>가 고아 run을 <code>interrupted</code>로 전환하고 <code>RUN_ERROR(server_restart)</code>를 기록. 승인 대기 run은 상태를 유지하며 재개 가능(모델 호출 스냅샷 <code>runs.data</code>가 저장돼 있음).</li>
+</ul>
+<h2>통합하지 않은 것 (의도적)</h2>
+<ul>
+<li>Nod 소스 병합/복사: 금지 원칙. API로만 연결.</li>
+<li>OpenFuse 앱 직접 실행: <code>CPK_INTELLIGENCE_API_KEY</code> 필수 → 대체 구현으로 대화 스레드 기능 자체 제공.</li>
+<li>OpenBot 코드: 라이선스 확인만, 미복사.</li>
+<li>Kepler/Composio 등 외부 연결 서비스: 미도입.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

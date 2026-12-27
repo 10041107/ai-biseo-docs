@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>원격 코드 샌드박스 워커 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>원격 코드 샌드박스 워커</h1>
+<h2>구조</h2>
+<ul>
+<li>게이트웨이의 <code>sandbox.ts</code>가 실행 Provider를 고른다: <code>docker</code>(로컬 데몬) → <code>remote</code>(격리 능력을 광고한 온라인 워커) → <code>disabled</code>.</li>
+<li><code>BISEO_SANDBOX</code> 값: <code>auto</code>(기본) · <code>docker</code> · <code>remote</code> · <code>local</code>(운영자 명시, OS 격리 없음).</li>
+<li>격리 환경이 없으면 <code>auto</code>는 코드 실행을 거부한다. 로컬 프로세스 실행을 보안 샌드박스로 표시하지 않는다(<code>isolated:false</code>).</li>
+<li><code>/api/health</code>의 <code>engine.sandbox</code>에 종류·격리 여부·사유가 나온다.</li>
+</ul>
+<h2>원격 워커 설정</h2>
+<ol>
+<li>격리 호스트(별도 PC/VM, Docker 설치)를 준비한다. 게이트웨이 DB·사용자 파일·전역 API 키를 복사하지 않는다.</li>
+<li>AI 비서 UI의 Worker 화면 또는 <code>POST /api/workers</code>로 워커를 등록하고 한 번만 표시되는 토큰을 받는다.</li>
+<li>격리 호스트에서 토큰을 환경변수로 실행한다:<pre><code>BISEO_URL=http://&lt;게이트웨이&gt;:4390 BISEO_WORKER_TOKEN=&lt;토큰&gt; node scripts/sandbox-worker.mjs
+</code></pre>
+</li>
+<li>워커는 heartbeat로 <code>{&quot;sandbox&quot;:&quot;docker&quot;}</code>를 광고한다. 이 능력이 없는 워커는 샌드박스 작업을 선점할 수 없다(403 <code>sandbox_not_supported</code>).</li>
+</ol>
+<h2>전달 범위</h2>
+<ul>
+<li>작업 행에 담기는 것은 <code>language</code>, <code>code</code>, <code>timeoutMs</code>뿐이다. 사용자 ID·다른 사용자 데이터·전역 API 키·게이트웨이 토큰은 페이로드에 없다.</li>
+<li>워커가 받은 토큰은 자기 계정의 작업만 선점·보고한다.</li>
+<li>결과 출력은 64KB로 제한해 저장하고 게이트웨이에서 다시 잘라 반환한다.</li>
+</ul>
+<h2>격리 제한</h2>
+<ul>
+<li>컨테이너: <code>--network none</code>, <code>--read-only</code>, <code>--tmpfs /tmp</code>, <code>--memory 256m</code>, <code>--cpus 1</code>, <code>--pids-limit 64</code>.</li>
+<li>원격 작업 작업 폴더는 비어 있다(호스트 파일 미전달). 파일이 필요한 코드는 아직 지원하지 않는다.</li>
+<li>검증 상태: 프로토콜·권한·페이로드 최소화·결과 왕복은 자동 테스트로 검증됨.</li>
+<li><strong>실제 Docker Desktop 4.103.0 / Engine 29.10.2(Linux 컨테이너)에서 실검증(2026-12-21)</strong>: python:3.12-alpine·node:22-alpine 이미지로 실행 성공, 작업 폴더 파일만 마운트되어 보이고 호스트 파일 비노출, Python·Node 모두 외부 네트워크 차단(gaierror/TypeError), 루트 파일시스템 쓰기 OSError(읽기 전용), <code>--memory 256m</code> 컨테이너 내부 <code>memory.max=268435456</code> 확인 및 400MB 할당 시 프로세스 Killed(exit 137). Docker CLI가 PATH에 없어도 <code>BISEO_DOCKER_BIN</code> 또는 기본 설치 경로를 사용하도록 수정.</li>
+<li>원격 워커(<code>scripts/sandbox-worker.mjs</code>)의 별도 호스트 실행은 여전히 미검증(로컬 Docker Provider는 검증됨).</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

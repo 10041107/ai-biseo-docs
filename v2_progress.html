@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 비서 2.0 진행 현황 (고도화 1차) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>AI 비서 2.0 진행 현황 (고도화 1차)</h1>
+<p>기준: <code>74693bb</code> 이후 2.0 고도화 지시 반영. 2026-12-19 (KST). 원칙: 기존 구조(Gateway·SQLite·AG-UI·인증·스케줄러·기억·스킬·문서 도구)를 유지하며 확장했고, 구현하지 않은 것은 미구현으로 남깁니다.</p>
+<h2>1. 이번에 구현하고 검증한 것</h2>
+<h3>1.1 Connection Center (외부 서비스 연결) — P0</h3>
+<table>
+<thead>
+<tr>
+<th>구성</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>레지스트리 (<code>connections/registry.ts</code>)</td>
+<td>9개 서비스: <code>google_contacts</code>, <code>gmail</code>, <code>google_calendar</code>, <code>google_drive</code>(OAuth/Google), <code>slack</code>, <code>notion</code>, <code>github</code>(토큰), <code>hermes</code>, <code>local_folder</code>(로컬). 각 서비스의 설명·요청 권한(scope 라벨)·가능 작업·제공 도구 정의</td>
+</tr>
+<tr>
+<td>자격 저장 (<code>token-store.ts</code>)</td>
+<td>OAuth 토큰/토큰 번들을 <code>AES-256-GCM</code>으로 암호화해 <code>connection_tokens</code>에 저장. Google OAuth 클라이언트 ID/Secret은 <code>secrets</code> 테이블(암호화) 또는 환경변수</td>
+</tr>
+<tr>
+<td>OAuth (<code>manager.ts</code>)</td>
+<td>Authorization Code + PKCE(S256) + <code>state</code>(15분 만료, 1회용). 콜백 <code>GET /api/oauth/google/callback</code> → 토큰 교환 → 계정 이메일 조회 → 권한 저장 → <strong>연결 대기 중인 작업 자동 재개</strong></td>
+</tr>
+<tr>
+<td>토큰 연결</td>
+<td>GitHub/Notion/Slack은 토큰 붙여넣기로 연결. 연결 시 각 API로 실제 검증(<code>/user</code>, <code>/v1/users/me</code>, <code>auth.test</code>) 후에만 저장</td>
+</tr>
+<tr>
+<td>로컬 연결</td>
+<td><code>hermes</code>: <code>%LOCALAPPDATA%/hermes/state.db</code>를 읽기 전용으로 열어 세션 이력 수집. <code>local_folder</code>: 사용자가 입력한 폴더만 접근</td>
+</tr>
+<tr>
+<td>관리</td>
+<td><code>GET /api/connections</code>, <code>POST /api/connections/:provider/connect</code>, <code>DELETE /api/connections/:provider</code>, <code>GET/PUT /api/admin/oauth-client</code></td>
+</tr>
+<tr>
+<td>연결 도구</td>
+<td>메타: <code>list_available_connections</code>, <code>get_connection_status</code>, <code>request_connection</code>, <code>disconnect_connection</code>(승인). 서비스 도구: <code>search_contacts</code>, <code>list_contacts</code>, <code>get_contact</code>, <code>search_mail</code>, <code>read_mail</code>, <code>list_events</code>, <code>search_drive</code>, <code>read_drive_file</code>, <code>search_slack</code>, <code>search_notion</code>, <code>read_notion_page</code>, <code>github_activity</code>, <code>search_github</code>, <code>hermes_activity</code>, <code>folder_recent</code>, <code>folder_search</code></td>
+</tr>
+<tr>
+<td>채팅 연결 카드</td>
+<td><code>request_connection</code> 호출 → 런타임이 <code>CUSTOM biseo.connection_required {provider, requestId, status:&#39;disconnected&#39;, requiredScopes, resumeRunId}</code> 이벤트를 발행하고 run을 <code>awaiting_connection</code>으로 정지. UI가 연결 카드(OAuth 버튼 / 토큰 입력 / 폴더 경로 / 미준비 사유)를 표시. 연결 완료 시 <code>biseo.connection_resolved</code> 후 같은 runId로 모델 루프 재개</td>
+</tr>
+<tr>
+<td>연결 화면</td>
+<td>새 메뉴 <strong>연결</strong>: 상태 요약(연결됨/연결 가능/준비 안 됨), 서비스 카드(계정·권한·도구·지금 수집·연결 해제), 관리자용 <strong>Google OAuth 설정</strong>(리다이렉트 URI 안내 + Client ID/Secret 저장)</td>
+</tr>
+</tbody></table>
+<p>검증: 자동 테스트 <code>2.0 connection flow</code>(요청→정지→연결→재개→완료, 이벤트·tool_executions 확인), 실제 브라우저에서 local_folder 연결 카드 → 폴더 연결 → 작업 재개 완료. Hermes 연결 후 실제 세션 5건 수집 확인.</p>
+<h3>1.2 Activity Collector + 통합 검색 — P0</h3>
+<ul>
+<li><code>activity.ts</code>: 소스별 수집기를 하나의 <code>ActivityRecord {source,type,project,title,detail,url,occurredAt,sourceId,verification:&#39;source_observed&#39;,status}</code>로 정규화해 <code>activity_records</code>에 저장(출처별 <code>source_id</code> 유니크).<ul>
+<li><code>biseo</code>: 완료/실패한 run(요청 프롬프트) + 생성 결과물</li>
+<li><code>hermes</code>: 로컬 세션 기록(제목·메시지 수·경로·모델)</li>
+<li><code>github</code>: 커밋·PR·이슈·브랜치 활동 / <code>gmail</code>: 기간 내 메일(제목·보낸이·스니펫) / <code>google_calendar</code>: 기간 내 일정 / <code>google_drive</code>: 수정된 파일 / <code>slack</code>: <code>from:me</code> 메시지 / <code>local_folder</code>: 최근 변경 파일</li>
+</ul>
+</li>
+<li>연결되지 않은 소스는 <code>unavailable[{source,name,reason}]</code>로 반환 → 모델이 보고서에 &quot;확인하지 못한 자료&quot;로 표시하도록 시스템 프롬프트에 명시.</li>
+<li>도구: <code>collect_activity {since, until, sources?}</code>, <code>search_everything {query}</code>(대화·기억·업무 기록·결과물·프로젝트 통합), <code>project_save</code>, <code>list_projects</code>, <code>connections_overview</code>.</li>
+<li>API: <code>GET /api/activity</code>, <code>POST /api/activity/collect</code>, <code>GET /api/search</code>가 <code>results</code>(대화) 외에 <code>memories</code>·<code>activity</code>·<code>artifacts</code>·<code>projects</code> 그룹도 반환.</li>
+<li>검증: 테스트 <code>2.0 activity collector</code>(biseo 기록 수집 + github 미연결 보고), 브라우저에서 biseo 12건 + local_folder 1건 + Hermes 5건 수집 확인.</li>
+</ul>
+<h3>1.3 Personal Context Engine (기억 고도화) — P1</h3>
+<ul>
+<li>기억 스키마 확장(마이그레이션): <code>source_id</code>, <code>observed_at</code>, <code>last_verified_at</code>, <code>user_confirmed</code> 컬럼.</li>
+<li><strong>하이브리드 검색</strong>: 기존 한국어 2-gram 키워드 점수 + SQLite <strong>FTS5</strong>(<code>memory_fts</code>, 단어 매칭 가산점) 합산. <code>saveMemory/updateMemory/deleteMemory</code>가 FTS를 동기화.</li>
+<li><strong>자동 기억 추출</strong>(<code>context.ts extractMemoriesFromUserText</code>): &quot;기억해/알아둬/잊지 마&quot;, &quot;나는 ~ 좋아/선호/주로&quot;, &quot;내 이름은/우리 회사는&quot; 같은 명시적 문장을 <code>user_confirmed=1</code>로 저장하고 <code>biseo.memory_saved</code> 이벤트 발행. 외부/모델 출처 저장은 기존 주입 패턴 검사 유지.</li>
+<li><strong>대화 요약</strong>(<code>threadSummary/updateThreadSummary/summaryBlock</code>): 메시지 30개 초과 + 12개 이상 추가 시 최근 사용자 요청을 요약해 <code>conversation_summaries</code>에 저장, 이후 런은 최근 10개 + 요약 블록을 시스템 프롬프트에 주입(휴리스틱, LLM 비용 없음).</li>
+<li>구조화 테이블 추가: <code>projects</code>(마감·진행 상태, project_save/list_projects로 사용), <code>relationships</code>(스키마만; UI·도구 미연결), <code>task_plans</code>·<code>task_steps</code>(실행 계획/단계 기록), <code>tool_executions</code>(도구 실행 이력).</li>
+<li>검증: 테스트 <code>2.0 context</code>(&quot;내 이름은 홍길동이고 … 기억해줘&quot; → 기억 저장 + <code>biseo.memory_saved</code> + plan/intent/verification 기록).</li>
+</ul>
+<h3>1.4 Orchestrator-lite (런타임 개선) — P1 부분</h3>
+<ul>
+<li><code>intent.ts</code>: 12개 의도 분류(greeting/connection/report/contact_search/email/calendar/service_search/schedule/memory/browser/miniapp/general) + KST 기준 기간 해석(오늘/어제/이번 주/지난주/이번 달/지난달/최근 N일). 결과를 시스템 프롬프트(<code>요청 분석: …</code>)와 <code>CUSTOM biseo.plan</code> 이벤트, <code>task_plans.intent</code>에 반영.</li>
+<li><code>report</code> 의도는 스텝 한도를 16으로 확장, <code>collect_activity</code> 사용을 힌트로 지시.</li>
+<li>스텝마다 <code>task_steps</code>(도구 요약/상태/출력 앞부분), 도구마다 <code>tool_executions</code>(인수·상태·전체 출력 20KB·소요시간·artifact) 기록. <code>GET /api/runs/:id</code>가 <code>plan/steps/tools</code> 반환.</li>
+<li>실행 중 예산 검사(실모드에서 한도 초과 시 중단), **스텝 한도 도달 시 completed가 아니라 <code>failed(step_limit_exceeded)</code> + <code>RUN_ERROR</code>**로 전환.</li>
+<li>완료 시 <code>runs.verification</code> 기록(<code>artifact_exists</code> / <code>tool_results_only</code> / <code>no_tools</code>) + <code>biseo.verification</code> 이벤트.</li>
+<li>미구현: 별도 planner/executor 에이전트 분리, replanner, 체크포인트 기반 자동 이어하기(승인·연결 재개만 지원).</li>
+</ul>
+<h3>1.5 Proactive Engine (선제 제안·브리핑) — P1</h3>
+<ul>
+<li><code>proactive.ts</code>: 10분 주기 + 시작 시 스캔(<code>startProactive</code>). 규칙:<ol>
+<li>주간 보고 시점(금~일 KST)이고 이번 주 실제 기록이 있으면 &quot;주간 업무보고서를 준비할까요?&quot;</li>
+<li>승인 대기 작업 → 알림 제안</li>
+<li>마감 3일 이내/초과 프로젝트 → 정리 제안(실행 프롬프트 포함)</li>
+<li>최근 24시간 실패한 예약</li>
+<li><strong>Calendar 연결 시</strong> 오늘 회의별 준비 제안</li>
+<li><strong>Gmail 연결 시</strong> 중요 안 읽은 메일 정리 제안</li>
+</ol>
+</li>
+<li><code>suggestions</code>(중복 방지 <code>dedupe_key</code>, 상태: suggested/dismissed/running), <code>daily_briefs</code>(오늘 일정·중요 메일·승인 대기·예약·마감 프로젝트·제안, KST 날짜).</li>
+<li>API: <code>GET /api/proactive</code>, <code>POST /api/proactive/scan</code>, <code>POST /api/proactive/brief</code>, <code>POST /api/suggestions/:id/run</code>(새 스레드에서 실행), <code>POST /api/suggestions/:id/dismiss</code>.</li>
+<li>UI: 홈에 &quot;제안&quot; 카드(실행/무시/다시 찾기)와 &quot;오늘의 브리핑&quot; 카드.</li>
+<li>검증: 테스트 <code>2.0 proactive</code>(스캔·브리핑·제안 실행·무시), 브라우저 홈에서 제안·브리핑 표시 확인(스크린샷 17). 외부 데이터 기반 규칙(5·6)은 연결 시에만 동작하며 실계정으로는 미검증.</li>
+</ul>
+<h3>1.6 보안·안정성 수정 — P0</h3>
+<table>
+<thead>
+<tr>
+<th>이전</th>
+<th>조치</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Origin 없는 쿠키 요청 허용</td>
+<td>쿠키 인증 상태 변경 요청은 <code>Origin</code> 일치 필수. 비브라우저 클라이언트는 <code>X-Biseo-Client: 1</code> 헤더 필요(테스트로 검증)</td>
+</tr>
+<tr>
+<td>SSRF 문자열 검사만</td>
+<td>요청 전 <strong>DNS 해석 결과 전체 검사</strong>, 리다이렉트 <code>manual</code> 처리로 <strong>매 홉마다</strong> URL·DNS 재검증(최대 5홉)</td>
+</tr>
+<tr>
+<td><code>safePath</code> 문자열 검사</td>
+<td>기존 경로 구간과 대상에 <strong>심볼릭 링크/정션</strong>이 있으면 거부(<code>lstatSync</code>)</td>
+</tr>
+<tr>
+<td><code>run_python</code>/<code>run_node</code> safe</td>
+<td>기본 <strong>승인 필요</strong>로 변경(<code>BISEO_CODE_EXEC=safe</code>로만 해제). 실제 OS 격리는 여전히 없음(Docker 필요)</td>
+</tr>
+<tr>
+<td>결과물 HTML inline</td>
+<td>HTML/SVG/XML은 <code>text/plain</code> + <code>Content-Disposition: attachment</code> + <code>CSP: sandbox; default-src &#39;none&#39;</code></td>
+</tr>
+<tr>
+<td>스텝 한도 시 completed</td>
+<td><code>failed(step_limit_exceeded)</code>로 수정</td>
+</tr>
+<tr>
+<td>DDL만 존재</td>
+<td><code>schema_migrations</code> 테이블 + v1/v2 기록, <code>ALTER TABLE</code> 멱등 마이그레이션</td>
+</tr>
+<tr>
+<td><code>backup.ps1</code>에 vault.key 누락</td>
+<td>(<code>data/vault.key</code> 포함하도록 후속 수정 필요 — KNOWN_ISSUES)</td>
+</tr>
+<tr>
+<td>비밀번호 3자</td>
+<td>로컬 개발 계정 <code>123/123</code> 유지(사용자 요청). 배포 전 강한 비밀번호 필요</td>
+</tr>
+</tbody></table>
+<h3>1.7 테스트</h3>
+<ul>
+<li>게이트웨이 자동 테스트 <strong>28개 통과</strong>(기존 23 + 2.0 신규 5: 연결 카드/재개, CSRF, 기억 추출·계획·검증, 활동 수집, 선제 제안·브리핑).</li>
+<li>실제 브라우저: 연결 화면, 채팅 연결 카드 → local_folder 연결 → 재개, 홈 제안/브리핑, Hermes 실제 기록 수집.</li>
+<li>스크린샷: <code>docs/screenshots/01-home-desktop.png</code>, <code>02-chat-desktop.png</code>, <code>14-connections.png</code>, <code>17-home-proactive.png</code>, <code>18-nod-connect.png</code>(리브랜딩 후 재촬영).</li>
+</ul>
+<h2>2. 아직 하지 못한 것 (정직하게)</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>상태</th>
+<th>사유 / 다음 단계</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Google 연락처·Gmail·Calendar·Drive 실제 OAuth 연결</td>
+<td>구현·미검증</td>
+<td>Google Cloud OAuth 클라이언트 필요(관리자 화면에서 등록). 등록 후 브라우저 동의 1회로 검증 가능</td>
+</tr>
+<tr>
+<td>Slack/Notion/GitHub 실제 토큰 연결</td>
+<td>구현·계약만 검증</td>
+<td>사용자 토큰 필요. 연결 시 실제 API로 검증하는 코드는 있음</td>
+</tr>
+<tr>
+<td>실제 LLM으로 &quot;이번 주 업무 정리&quot; 보고서</td>
+<td>미검증</td>
+<td>OpenRouter 키 없음(모의 모드). <code>collect_activity</code> → <code>make_docx</code> 경로와 도구는 준비됨</td>
+</tr>
+<tr>
+<td>runtime.ts 12개 모듈 분리(planner/executor/replanner 등)</td>
+<td>부분</td>
+<td>intent-router·plan/steps·budget·verifier-lite만 구현</td>
+</tr>
+<tr>
+<td>실제 브라우저 조작(Playwright)</td>
+<td>미구현</td>
+<td>Chromium 설치·세션 격리 필요. 현재 <code>browser</code> 의도는 대안 안내만</td>
+</tr>
+<tr>
+<td>미니앱 플랫폼</td>
+<td>미구현</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>모바일 앱·기기 권한·음성·캐릭터·전화 대행·AI 간 통신</td>
+<td>미구현</td>
+<td>P2~P3</td>
+</tr>
+<tr>
+<td>App.tsx 전체 리팩터링</td>
+<td>부분</td>
+<td>신규 화면은 <code>apps/web/src/components/{ConnectionCard,ConnectionsView}.tsx</code>로 분리, 기존 뷰는 유지</td>
+</tr>
+<tr>
+<td>Nod 실연동</td>
+<td>미검증</td>
+<td>Docker/BIOS 가상화·Nod 모델 설정 필요</td>
+</tr>
+<tr>
+<td>Vault(비밀번호 저장·자동 입력), MCP 동적 도구, 임베딩 검색, relationships 활용</td>
+<td>미구현</td>
+<td>후속</td>
+</tr>
+<tr>
+<td><code>relationships</code>·<code>source_documents</code> 등 일부 제안 테이블</td>
+<td>미구현/스키마만</td>
+<td>-</td>
+</tr>
+</tbody></table>
+<h2>3. 다음 순서 (권장)</h2>
+<ol>
+<li>OpenRouter 키 등록 → 실제 LLM으로 <code>이번 주 업무 정리</code> 시나리오(수집→문서→검증)와 연결 카드 자동 호출 확인.</li>
+<li>Google OAuth 클라이언트 등록 → 연락처/Gmail/Calendar/Drive 실연결 검증.</li>
+<li>GitHub/Slack/Notion 토큰 연결 → 활동 수집 품질 확인.</li>
+<li>브라우저 도구(Playwright 또는 Nod) 도입 → 실제 사이트 신청 흐름.</li>
+<li>미니앱·음성·모바일은 이후.</li>
+</ol>
+<h2>4. 후속 작업 (2026-12-19): 사용자 제공 정보로 연동 + 브랜딩 정리</h2>
+<ul>
+<li><strong>브랜딩 제거</strong>: &#39;AI 비서&#39;·&#39;AI 비서&#39; 표기를 소스·UI·문서·테스트에서 모두 제거. 제품 표시명은 <code>AI 비서</code>, 기본 AI 이름은 <code>비서</code>(사용자가 설정에서 변경 가능), 로고는 <code>I</code>. 프로젝트 임시 명칭인 <code>AI 비서</code>(폴더·패키지·<code>biseo.*</code> 이벤트·<code>biseo.db</code>)은 기술 식별자로 유지. 로그인 계정 <code>123/123</code> 유지. 스크린샷은 리브랜딩 후 재촬영.</li>
+<li><strong>Nod 연결 (관리자 UI)</strong>: <code>연결 → Nod 실행 엔진 연결</code>에서 URL + <code>NOD_AUTH_TOKEN</code> 또는 접근 키를 입력해 저장·연결 테스트. 실제 Nod(127.0.0.1:4310)에 접근 키로 연결 성공 확인(<code>Nod 서버 연결됨 · 모델 준비: 아니오</code>). Nod 작업 실행은 Nod에 모델 설정 + Docker 샌드박스가 필요.</li>
+<li><strong>OpenRouter 키 확인</strong>: 설정의 키 카드에 <strong>키 확인</strong>(<code>POST /api/admin/provider-key/test</code>) 추가 — <code>/models</code> 호출로 키 유효성 검증.</li>
+<li><strong>Google OAuth / Slack·Notion·GitHub / Hermes / 로컬 폴더</strong>: 모두 화면에서 사용자가 직접 정보(Client ID·Secret, 토큰, 접근 키, 폴더 경로)를 입력해 연결하는 경로 제공. 실계정 값은 사용자 제공 필요.</li>
+<li><strong>미구현으로 남은 것</strong>: 브라우저 자동 조작(Playwright 등 설치 필요), 미니앱, 음성·모바일·캐릭터·전화 대행, Nod 턴 실행(Docker+모델), runtime 모듈 전면 분리, App.tsx 전면 리팩터링 — 단순 정보 입력으로 해결되지 않는 개발 항목.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

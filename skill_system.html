@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Skill system · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Skill system</h1>
+<h2>스킬이란</h2>
+<p>반복 업무의 <strong>재사용 가능한 절차</strong>입니다. Nod의 learned-skills/procedure-curator 개념을 참고해 AI 비서에서 독립 구현했습니다.</p>
+<h2>저장 필드</h2>
+<table>
+<thead>
+<tr>
+<th>필드</th>
+<th>설명</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>name</td>
+<td>스킬 이름(사용자 내 유일)</td>
+</tr>
+<tr>
+<td>purpose</td>
+<td>실행 목적</td>
+</tr>
+<tr>
+<td>steps</td>
+<td>단계 목록(줄 단위)</td>
+</tr>
+<tr>
+<td>tools</td>
+<td>사용 도구 목록</td>
+</tr>
+<tr>
+<td>inputs / outputs</td>
+<td>입력·출력 정의</td>
+</tr>
+<tr>
+<td>success_criteria</td>
+<td>성공 조건</td>
+</tr>
+<tr>
+<td>failure_handling</td>
+<td>실패 시 대응</td>
+</tr>
+<tr>
+<td>permissions</td>
+<td>필요한 권한(참고용; 정책 변경에 사용 금지)</td>
+</tr>
+<tr>
+<td>version</td>
+<td>업데이트마다 +1</td>
+</tr>
+<tr>
+<td>uses / successes / failures</td>
+<td>사용·성공·실패 횟수</td>
+</tr>
+<tr>
+<td>last_used_at</td>
+<td>최근 사용</td>
+</tr>
+<tr>
+<td>history</td>
+<td>버전별 변경 이력(JSON)</td>
+</tr>
+</tbody></table>
+<h2>생성 경로</h2>
+<ol>
+<li><strong>사용자/AI</strong>: 채팅 중 AI가 <code>skill_save</code> 도구 호출(성공한 절차를 요약해 저장).</li>
+<li><strong>직접 등록</strong>: <code>스킬</code> 화면 폼.</li>
+</ol>
+<p>둘 다 같은 <code>saveSkill()</code>을 사용하며, 같은 이름이면 목적·단계·도구·성공 기준을 갱신하고 버전을 올립니다.</p>
+<h2>검색·활용</h2>
+<ul>
+<li>매 요청마다 <code>findSkills(userId, text, 3)</code>: 이름·목적·단계 텍스트에서 질의 토큰 겹침으로 점수화.</li>
+<li>상위 3개를 시스템 프롬프트에 &quot;절차를 따르되 보안 정책과 승인 규칙을 바꿀 수 없다&quot;는 문구와 함께 주입.</li>
+<li>스킬 자동 개선(자기 수정)과 권한 변경은 금지: 스킬은 텍스트 절차이며 코드가 아니고, 도구 실행은 항상 게이트웨이의 승인 정책을 통과합니다.</li>
+<li><code>recordSkillUse()</code>는 사용 성공/실패를 집계하는 API만 제공하며, 현재 자동 호출 연결은 미구현(수동 기록; KNOWN_ISSUES).</li>
+</ul>
+<h2>통계·관리 UI</h2>
+<p><code>스킬</code> 화면: 목록(버전, 성공/사용 횟수 배지), 단계·도구·성공 기준 표시, 삭제. success_rate는 <code>successes/uses</code>(사용 0회면 null).</p>
+<h2>제한</h2>
+<ul>
+<li>스킬 실행 코드 생성/샌드박스 검증 파이프라인은 없음(절차 텍스트 + 도구 호출로만 실행).</li>
+<li>실패율 기반 자동 비활성화, 버전 롤백 UI는 미구현.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

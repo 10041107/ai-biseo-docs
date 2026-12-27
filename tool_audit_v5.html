@@ -1,0 +1,1493 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>도구 전수조사 — V5 Phase 0 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>도구 전수조사 — V5 Phase 0</h1>
+<ul>
+<li>기준 커밋: <code>04e980c</code> (현재 HEAD)</li>
+<li>조사일: 2026-12-21</li>
+<li>원본 데이터: <code>docs/tool-audit-v5.json</code> (52개 도구 전수)</li>
+<li>조사 방법: 실행 중인 게이트웨이의 <code>toolsForUser</code>·<code>capabilityRecords</code>를 tsx로 직접 호출해 이름·설명·위험도·입출력 스키마·분류를 덤프하고, 각 도구 정의 위치를 소스에서 찾아 파일·행 번호를 기록. <code>apps/gateway/test/core.test.ts</code> 66개 테스트와 <code>scripts/*.mjs</code> 검증 스크립트에서 도구별 참조를 집계. <code>docs/capability-matrix.json</code>·<code>IMPLEMENTATION_REPORT.md</code>·<code>TEST_REPORT.md</code>의 기존 근거를 대조.</li>
+<li>후속: Phase 1에서 코드 실행 공통 샌드박스(<code>sandbox.ts</code>) 도입 — 이 호스트는 Docker 부재로 local 격리 없음 상태를 health에 표기(§7-36).</li>
+<li>원칙: 기존 <code>LIVE_VERIFIED</code> 표기를 그대로 신뢰하지 않고 테스트·E2E 스크립트 근거를 확인했다. 실모델이 도구를 선택한 사실과 실제 외부 서비스에서 인증된 업무가 성공한 사실을 분리했다.</li>
+</ul>
+<h2>1. 검증 상태 체계 (다중 상태 허용)</h2>
+<table>
+<thead>
+<tr>
+<th>상태</th>
+<th>정의</th>
+<th>판정 기준</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>IMPLEMENTED</td>
+<td>코드 등록·실행 경로 존재</td>
+<td><code>toolsForUser</code>에 노출됨</td>
+</tr>
+<tr>
+<td>UNIT_VERIFIED</td>
+<td>자동 테스트가 도구를 직접 호출</td>
+<td><code>core.test.ts</code>에서 도구 이름 참조</td>
+</tr>
+<tr>
+<td>MOCK_VERIFIED</td>
+<td>모의 엔진/모의 외부 의존으로 실행 검증</td>
+<td>기존 매트릭스 MOCK + 테스트</td>
+</tr>
+<tr>
+<td>LOCAL_E2E_VERIFIED</td>
+<td>로컬 실서버·헤드리스 브라우저로 실행 검증</td>
+<td><code>scripts/verify-*.mjs</code> 등 (이번 조사에서 해당 도구 없음)</td>
+</tr>
+<tr>
+<td>LIVE_MODEL_VERIFIED</td>
+<td>OpenRouter 실모델 실행에서 도구가 실제 호출·성공</td>
+<td><code>e2e-live.mjs</code>, <code>e2e-security.mjs</code>, <code>e2e-miniapp.mjs</code> 근거</td>
+</tr>
+<tr>
+<td>LIVE_SERVICE_VERIFIED</td>
+<td>인증된 외부 서비스에서 실제 업무 성공</td>
+<td><strong>0개</strong> (실계정 연결 없음)</td>
+</tr>
+<tr>
+<td>BLOCKED</td>
+<td>외부 의존 부재로 실행 불가</td>
+<td>현재 0개</td>
+</tr>
+<tr>
+<td>FAILED</td>
+<td>실행 실패 확인</td>
+<td>현재 0개</td>
+</tr>
+</tbody></table>
+<h2>2. 집계</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th align="right">도구 수</th>
+<th align="right">비율</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>IMPLEMENTED</td>
+<td align="right">52</td>
+<td align="right">100.0%</td>
+</tr>
+<tr>
+<td>UNIT_VERIFIED</td>
+<td align="right">28</td>
+<td align="right">53.8%</td>
+</tr>
+<tr>
+<td>MOCK_VERIFIED</td>
+<td align="right">19</td>
+<td align="right">36.5%</td>
+</tr>
+<tr>
+<td>LOCAL_E2E_VERIFIED</td>
+<td align="right">0</td>
+<td align="right">0.0%</td>
+</tr>
+<tr>
+<td>LIVE_MODEL_VERIFIED</td>
+<td align="right">12</td>
+<td align="right">23.1%</td>
+</tr>
+<tr>
+<td>LIVE_SERVICE_VERIFIED</td>
+<td align="right">0</td>
+<td align="right">0.0%</td>
+</tr>
+<tr>
+<td>LIVE_SERVICE_VERIFIED</td>
+<td align="right">0</td>
+<td align="right">0.0%</td>
+</tr>
+<tr>
+<td>테스트도 실모델 근거도 없는 도구</td>
+<td align="right">21</td>
+<td align="right">40.4%</td>
+</tr>
+</tbody></table>
+<p>중복 집계 허용: 한 도구가 UNIT과 LIVE_MODEL을 동시에 가질 수 있다. LIVE_MODEL 12개는 실모델 E2E에서 도구 호출이 성공한 도구이며, 인증된 외부 서비스 업무 성공(LIVE_SERVICE)은 아직 0개다.</p>
+<h2>3. 52개 도구 요약</h2>
+<table>
+<thead>
+<tr>
+<th align="right">#</th>
+<th>도구</th>
+<th>분류</th>
+<th>위험</th>
+<th>소스</th>
+<th>상태</th>
+<th align="right">단위테스트</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">1</td>
+<td><code>web_search</code></td>
+<td>리서치</td>
+<td>safe</td>
+<td><code>tools.ts:218</code></td>
+<td>IMPL UNIT LIVE_MODEL</td>
+<td align="right">4</td>
+</tr>
+<tr>
+<td align="right">2</td>
+<td><code>fetch_url</code></td>
+<td>리서치</td>
+<td>safe</td>
+<td><code>tools.ts:225</code></td>
+<td>IMPL LIVE_MODEL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">3</td>
+<td><code>download_file</code></td>
+<td>리서치</td>
+<td>safe</td>
+<td><code>tools.ts:240</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">4</td>
+<td><code>fs_list</code></td>
+<td>파일</td>
+<td>safe</td>
+<td><code>tools.ts:254</code></td>
+<td>IMPL UNIT LIVE_MODEL</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td align="right">5</td>
+<td><code>fs_read</code></td>
+<td>파일</td>
+<td>safe</td>
+<td><code>tools.ts:266</code></td>
+<td>IMPL UNIT LIVE_MODEL</td>
+<td align="right">6</td>
+</tr>
+<tr>
+<td align="right">6</td>
+<td><code>fs_write</code></td>
+<td>파일</td>
+<td>safe</td>
+<td><code>tools.ts:279</code></td>
+<td>IMPL UNIT LIVE_MODEL</td>
+<td align="right">9</td>
+</tr>
+<tr>
+<td align="right">7</td>
+<td><code>fs_delete</code></td>
+<td>파일</td>
+<td>approval</td>
+<td><code>tools.ts:293</code></td>
+<td>IMPL UNIT LIVE_MODEL</td>
+<td align="right">4</td>
+</tr>
+<tr>
+<td align="right">8</td>
+<td><code>run_python</code></td>
+<td>코드 실행</td>
+<td>approval</td>
+<td><code>tools.ts:306</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td align="right">9</td>
+<td><code>run_node</code></td>
+<td>코드 실행</td>
+<td>approval</td>
+<td><code>tools.ts:313</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">3</td>
+</tr>
+<tr>
+<td align="right">10</td>
+<td><code>make_xlsx</code></td>
+<td>문서</td>
+<td>safe</td>
+<td><code>tools.ts:320</code></td>
+<td>IMPL UNIT LIVE_MODEL</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td align="right">11</td>
+<td><code>make_docx</code></td>
+<td>문서</td>
+<td>safe</td>
+<td><code>tools.ts:339</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td align="right">12</td>
+<td><code>make_pdf</code></td>
+<td>문서</td>
+<td>safe</td>
+<td><code>tools.ts:361</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">13</td>
+<td><code>read_pdf</code></td>
+<td>문서</td>
+<td>safe</td>
+<td><code>tools.ts:414</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">14</td>
+<td><code>memory_save</code></td>
+<td>기억</td>
+<td>safe</td>
+<td><code>tools.ts:429</code></td>
+<td>IMPL LIVE_MODEL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">15</td>
+<td><code>memory_search</code></td>
+<td>기억</td>
+<td>safe</td>
+<td><code>tools.ts:439</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">16</td>
+<td><code>skill_save</code></td>
+<td>스킬</td>
+<td>safe</td>
+<td><code>tools.ts:449</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">17</td>
+<td><code>skill_find</code></td>
+<td>스킬</td>
+<td>safe</td>
+<td><code>tools.ts:459</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">18</td>
+<td><code>schedule_create</code></td>
+<td>자동화</td>
+<td>safe</td>
+<td><code>tools.ts:469</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">19</td>
+<td><code>delegate_task</code></td>
+<td>문맥·위임</td>
+<td>safe</td>
+<td><code>tools.ts:498</code></td>
+<td>IMPL UNIT LIVE_MODEL</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">20</td>
+<td><code>collect_activity</code></td>
+<td>문맥·위임</td>
+<td>safe</td>
+<td><code>context-tools.ts:11</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td align="right">21</td>
+<td><code>search_everything</code></td>
+<td>기억</td>
+<td>safe</td>
+<td><code>context-tools.ts:30</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">22</td>
+<td><code>project_save</code></td>
+<td>문맥·위임</td>
+<td>safe</td>
+<td><code>context-tools.ts:53</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">23</td>
+<td><code>list_projects</code></td>
+<td>문맥·위임</td>
+<td>safe</td>
+<td><code>context-tools.ts:71</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">24</td>
+<td><code>connections_overview</code></td>
+<td>문맥·위임</td>
+<td>safe</td>
+<td><code>context-tools.ts:81</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">25</td>
+<td><code>save_relationship</code></td>
+<td>문맥·위임</td>
+<td>safe</td>
+<td><code>context-tools.ts:94</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">26</td>
+<td><code>find_relationship</code></td>
+<td>문맥·위임</td>
+<td>safe</td>
+<td><code>context-tools.ts:106</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">27</td>
+<td><code>list_available_connections</code></td>
+<td>연결</td>
+<td>safe</td>
+<td><code>connections/tools.ts:47</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">28</td>
+<td><code>get_connection_status</code></td>
+<td>연결</td>
+<td>safe</td>
+<td><code>connections/tools.ts:58</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">29</td>
+<td><code>request_connection</code></td>
+<td>연결</td>
+<td>safe</td>
+<td><code>connections/tools.ts:69</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td align="right">30</td>
+<td><code>disconnect_connection</code></td>
+<td>연결</td>
+<td>approval</td>
+<td><code>connections/tools.ts:87</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">31</td>
+<td><code>browser_open</code></td>
+<td>브라우저</td>
+<td>safe</td>
+<td><code>browser.ts:118</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">3</td>
+</tr>
+<tr>
+<td align="right">32</td>
+<td><code>browser_snapshot</code></td>
+<td>브라우저</td>
+<td>safe</td>
+<td><code>browser.ts:138</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">33</td>
+<td><code>browser_click</code></td>
+<td>브라우저</td>
+<td>approval</td>
+<td><code>browser.ts:151</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">3</td>
+</tr>
+<tr>
+<td align="right">34</td>
+<td><code>browser_fill</code></td>
+<td>브라우저</td>
+<td>approval</td>
+<td><code>browser.ts:169</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">35</td>
+<td><code>browser_type</code></td>
+<td>브라우저</td>
+<td>approval</td>
+<td><code>browser.ts:181</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">36</td>
+<td><code>browser_press</code></td>
+<td>브라우저</td>
+<td>approval</td>
+<td><code>browser.ts:193</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">37</td>
+<td><code>browser_select</code></td>
+<td>브라우저</td>
+<td>approval</td>
+<td><code>browser.ts:205</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">38</td>
+<td><code>browser_scroll</code></td>
+<td>브라우저</td>
+<td>safe</td>
+<td><code>browser.ts:217</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">39</td>
+<td><code>browser_wait</code></td>
+<td>브라우저</td>
+<td>safe</td>
+<td><code>browser.ts:229</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">40</td>
+<td><code>browser_screenshot</code></td>
+<td>브라우저</td>
+<td>safe</td>
+<td><code>browser.ts:244</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">41</td>
+<td><code>browser_tabs</code></td>
+<td>브라우저</td>
+<td>safe</td>
+<td><code>browser.ts:260</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">42</td>
+<td><code>browser_switch_tab</code></td>
+<td>브라우저</td>
+<td>safe</td>
+<td><code>browser.ts:270</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">43</td>
+<td><code>browser_download</code></td>
+<td>브라우저</td>
+<td>approval</td>
+<td><code>browser.ts:282</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">44</td>
+<td><code>browser_upload</code></td>
+<td>브라우저</td>
+<td>approval</td>
+<td><code>browser.ts:301</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">45</td>
+<td><code>browser_close</code></td>
+<td>브라우저</td>
+<td>safe</td>
+<td><code>browser.ts:316</code></td>
+<td>IMPL</td>
+<td align="right">0</td>
+</tr>
+<tr>
+<td align="right">46</td>
+<td><code>media_probe</code></td>
+<td>미디어</td>
+<td>safe</td>
+<td><code>media.ts:57</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">47</td>
+<td><code>ffmpeg_extract_audio</code></td>
+<td>미디어</td>
+<td>approval</td>
+<td><code>media.ts:95</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">48</td>
+<td><code>ffmpeg_trim</code></td>
+<td>미디어</td>
+<td>approval</td>
+<td><code>media.ts:125</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">49</td>
+<td><code>create_miniapp</code></td>
+<td>미니앱</td>
+<td>safe</td>
+<td><code>miniapps.ts:187</code></td>
+<td>IMPL UNIT LIVE_MODEL</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">50</td>
+<td><code>get_miniapp</code></td>
+<td>미니앱</td>
+<td>safe</td>
+<td><code>miniapps.ts:210</code></td>
+<td>IMPL UNIT MOCK</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="right">51</td>
+<td><code>update_miniapp</code></td>
+<td>미니앱</td>
+<td>safe</td>
+<td><code>miniapps.ts:221</code></td>
+<td>IMPL UNIT LIVE_MODEL</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td align="right">52</td>
+<td><code>list_miniapps</code></td>
+<td>미니앱</td>
+<td>safe</td>
+<td><code>miniapps.ts:236</code></td>
+<td>IMPL LIVE_MODEL</td>
+<td align="right">0</td>
+</tr>
+</tbody></table>
+<h2>4. 도구별 상세</h2>
+<h3>리서치 (research)</h3>
+<h4><code>web_search</code></h4>
+<ul>
+<li>설명: 웹을 검색해 제목, URL, 요약을 반환합니다. 최신 정보나 자료 조사에 사용합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:218</code></li>
+<li>입력 스키마: 속성 <code>query, max_results</code> / 필수 <code>query</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: http, resource: light)</li>
+<li>외부 의존성: 공개 HTTP(DuckDuckGo HTML)</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 4건 — admin tool permissions restrict a user to allowed tool patterns and block disallowed tool execution; capability gateway exposes unified records and selects tools by request context; task persistence &amp; state machine: transitions, unknown-outcome confirmation guard, requirements versioning, steps, cross-user isolation; rule-based status replies while a run is active: status query answered immediately, other messages still queued</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-live 7/7 (§7-27)</li>
+<li>실패 시 복구: 네트워크 오류를 도구 결과(ok:false)로 반환, 같은 요청 자동 재실행 없음</li>
+<li>미해결 문제: 결과 품질·차단 변동. 캐시 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>fetch_url</code></h4>
+<ul>
+<li>설명: 공개 웹페이지를 읽어 제목과 본문 텍스트를 추출합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:225</code></li>
+<li>입력 스키마: 속성 <code>url, max_chars</code> / 필수 <code>url</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: http, resource: light)</li>
+<li>외부 의존성: 공개 HTTP/HTTPS, DNS·사설IP 차단</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-live web_search 스텝 (§7-27)</li>
+<li>실패 시 복구: 네트워크 오류를 도구 결과(ok:false)로 반환, 같은 요청 자동 재실행 없음</li>
+<li>미해결 문제: JS 렌더링 페이지 미지원(정적 추출). 리다이렉트 5홉 제한.</li>
+<li>상태 배지: IMPLEMENTED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>download_file</code></h4>
+<ul>
+<li>설명: 공개 URL의 파일을 작업 공간에 다운로드합니다. 파일명을 지정하세요.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:240</code></li>
+<li>입력 스키마: 속성 <code>url, filename</code> / 필수 <code>url, filename</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: http, resource: light)</li>
+<li>외부 의존성: 공개 HTTP/HTTPS, DNS·사설IP 차단</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 네트워크 오류를 도구 결과(ok:false)로 반환, 같은 요청 자동 재실행 없음</li>
+<li>미해결 문제: 실행 증거 0건. 파일 크기·형식 제한 확인 필요.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h3>파일 (filesystem)</h3>
+<h4><code>fs_list</code></h4>
+<ul>
+<li>설명: 작업 공간(샌드박스)의 파일 목록을 봅니다. 호스트 컴퓨터의 다른 폴더에는 접근할 수 없습니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:254</code></li>
+<li>입력 스키마: 속성 <code>path</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: 로컬 파일시스템(작업 폴더 한정)</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 2건 — T13 sandbox: path traversal is rejected and host paths are inaccessible; admin tool permissions restrict a user to allowed tool patterns and block disallowed tool execution</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 실모델 UI 스트리밍 (0.6.9)</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: workspace 루트(&#39;.&#39;) 목록 허용 확인됨. 대용량 폴더 성능 미측정.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>fs_read</code></h4>
+<ul>
+<li>설명: 작업 공간의 텍스트 파일 내용을 읽습니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:266</code></li>
+<li>입력 스키마: 속성 <code>path</code> / 필수 <code>path</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: 로컬 파일시스템(작업 폴더 한정)</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 6건 — T13 sandbox: path traversal is rejected and host paths are inaccessible; T13b sandbox: junction inside workspace cannot escape; code exec env is scrubbed; T20/T21 approval: risky tool pauses, rejection is final, approval bound to exact args; admin tool permissions restrict a user to allowed tool patterns and block disallowed tool execution; OpenClaw tool-repeat-guard port: note at 3 consecutive identical calls, stop at 20, reset on different args; context compaction shrinks old tool outputs, keeps user messages and recent turns intact</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-live (§7-27)</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 바이너리 파일 처리 확인 필요.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>fs_write</code></h4>
+<ul>
+<li>설명: 작업 공간에 텍스트 파일을 생성하거나 덮어씁니다. 결과물은 사용자가 미리보기/다운로드할 수 있습니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:279</code></li>
+<li>입력 스키마: 속성 <code>path, content</code> / 필수 <code>path, content</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: 로컬 파일시스템(작업 폴더 한정)</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 9건 — T08 skills: save, search, usage accounting; T13 sandbox: path traversal is rejected and host paths are inaccessible; T20/T21 approval: risky tool pauses, rejection is final, approval bound to exact args; T08/T09 matched skill usage is recorded automatically after a successful run; admin tool permissions restrict a user to allowed tool patterns and block disallowed tool execution; run retry re-executes the original prompt in the same thread; isolation enforced; capability gateway exposes unified records and selects tools by request context; rejects JSON bodies with broken characters (U+FFFD) and learns draft skills from multi-tool runs; sub-agent delegation: delegate_task returns a sub-agent report, allowlist is read-only, no recursion, exposed in capabilities</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-live 인사.txt (§7-27)</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 동시 쓰기 잠금 없음. 덮어쓰기 확인 정책 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>fs_delete</code></h4>
+<ul>
+<li>설명: 작업 공간의 파일을 삭제합니다. 되돌릴 수 없으므로 사용자 승인이 필요합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:293</code></li>
+<li>입력 스키마: 속성 <code>path</code> / 필수 <code>path</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: 로컬 파일시스템(작업 폴더 한정)</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 4건 — T20/T21 approval: risky tool pauses, rejection is final, approval bound to exact args; admin tool permissions restrict a user to allowed tool patterns and block disallowed tool execution; capability gateway exposes unified records and selects tools by request context; sub-agent delegation: delegate_task returns a sub-agent report, allowlist is read-only, no recursion, exposed in capabilities</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-security 승인·거부 (§7-28) / 승인 카드 클릭 후 재개 (verify 스크립트)</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: 승인 필요·거부 최종 검증됨. 복구(휴지통) 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h3>코드 실행 (code)</h3>
+<h4><code>run_python</code></h4>
+<ul>
+<li>설명: 작업 공간의 files 폴더를 작업 디렉터리로 Python 코드를 실행합니다. 계산, 데이터 처리, 파일 변환에 사용합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:306</code></li>
+<li>입력 스키마: 속성 <code>code</code> / 필수 <code>code</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: write, transport: native, resource: medium)</li>
+<li>외부 의존성: ExecutionSandbox Provider(sandbox.ts): Docker / 원격 격리 워커 / 운영자 명시 local</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 2건 — T14 run_python and run_node execute real code in the workspace; sub-agent delegation: delegate_task returns a sub-agent report, allowlist is read-only, no recursion, exposed in capabilities</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 3회</li>
+<li>실패 시 복구: 격리 Provider 없으면 실행 거부. 중단 시 자식 프로세스 트리 종료. 오류는 결과(ok:false)로 반환, 자동 재시도 없음</li>
+<li>미해결 문제: 격리 환경(Docker·격리 원격 워커)이 없으면 기본 비활성화(disabled). 이 PC는 Docker 부재로 local을 명시했을 때만 실행 가능하며 isolated:false. 원격 Worker 실 Docker 호스트 실행 미검증. 실모델 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>run_node</code></h4>
+<ul>
+<li>설명: 작업 공간의 files 폴더에서 Node.js(ESM) 코드를 실행합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:313</code></li>
+<li>입력 스키마: 속성 <code>code</code> / 필수 <code>code</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: write, transport: native, resource: medium)</li>
+<li>외부 의존성: ExecutionSandbox Provider(sandbox.ts): Docker / 원격 격리 워커 / 운영자 명시 local</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 3건 — T13b sandbox: junction inside workspace cannot escape; code exec env is scrubbed; T14 run_python and run_node execute real code in the workspace; sub-agent delegation: delegate_task returns a sub-agent report, allowlist is read-only, no recursion, exposed in capabilities</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 4회</li>
+<li>실패 시 복구: 격리 Provider 없으면 실행 거부. 중단 시 자식 프로세스 트리 종료. 오류는 결과(ok:false)로 반환, 자동 재시도 없음</li>
+<li>미해결 문제: 격리 환경(Docker·격리 원격 워커)이 없으면 기본 비활성화(disabled). 이 PC는 Docker 부재로 local을 명시했을 때만 실행 가능하며 isolated:false. 원격 Worker 실 Docker 호스트 실행 미검증. 실모델 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h3>문서 (documents)</h3>
+<h4><code>make_xlsx</code></h4>
+<ul>
+<li>설명: Excel(.xlsx) 파일을 생성합니다. rows는 2차원 배열(문자열/숫자)입니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:320</code></li>
+<li>입력 스키마: 속성 <code>filename, sheets</code> / 필수 <code>filename, sheets</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: xlsx 라이브러리</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 2건 — T15/T16/T17 documents: xlsx, docx, pdf are created and pdf text is read back; admin tool permissions restrict a user to allowed tool patterns and block disallowed tool execution</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-live 지출내역 xlsx (§7-27)</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: xlsx 실모델 검증은 서식 없는 데이터 표 수준.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>make_docx</code></h4>
+<ul>
+<li>설명: Word(.docx) 문서를 생성합니다. blocks는 [{heading}, {text}, {bullet}] 배열입니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:339</code></li>
+<li>입력 스키마: 속성 <code>filename, title, blocks</code> / 필수 <code>filename, blocks</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: docx 라이브러리</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 2건 — T08 skills: save, search, usage accounting; T15/T16/T17 documents: xlsx, docx, pdf are created and pdf text is read back</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 2회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 실모델 E2E 없음. 서식 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>make_pdf</code></h4>
+<ul>
+<li>설명: PDF 문서를 생성합니다. paragraphs는 문자열 배열입니다(한글 지원).</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:361</code></li>
+<li>입력 스키마: 속성 <code>filename, title, paragraphs</code> / 필수 <code>filename, paragraphs</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: pdf-lib, unpdf</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — T15/T16/T17 documents: xlsx, docx, pdf are created and pdf text is read back</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 1회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 한국어 폰트 임베딩 경로 확인 필요.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>read_pdf</code></h4>
+<ul>
+<li>설명: 작업 공간의 PDF에서 텍스트를 추출합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:414</code></li>
+<li>입력 스키마: 속성 <code>path, filename</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: pdf-lib, unpdf</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — T15/T16/T17 documents: xlsx, docx, pdf are created and pdf text is read back</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 1회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 스캔 PDF OCR 미지원. 실파일 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h3>기억 (memory)</h3>
+<h4><code>memory_save</code></h4>
+<ul>
+<li>설명: 사용자에 대해 장기 기억할 사실(프로필, 선호도, 프로젝트, 절차, 관계 등)을 저장합니다. 사용자가 명시적으로 알려준 사실이나 반복 확인된 선호만 저장하세요.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:429</code></li>
+<li>입력 스키마: 속성 <code>kind, content, project</code> / 필수 <code>kind, content</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-live 아메리카노 (§7-27)</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 실모델 검증됨. 의미 검색 없음.</li>
+<li>상태 배지: IMPLEMENTED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>memory_search</code></h4>
+<ul>
+<li>설명: 저장된 장기 기억을 검색합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:439</code></li>
+<li>입력 스키마: 속성 <code>query</code> / 필수 <code>query</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — capability gateway exposes unified records and selects tools by request context</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 1회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: FTS·부분 일치뿐, 의미 검색 없음. 실모델 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h3>스킬 (skills)</h3>
+<h4><code>skill_save</code></h4>
+<ul>
+<li>설명: 반복 업무 절차를 재사용 가능한 스킬로 저장합니다. 성공한 절차의 단계, 사용 도구, 성공 기준을 기록합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:449</code></li>
+<li>입력 스키마: 속성 <code>name, purpose, steps, tools, success_criteria</code> / 필수 <code>name, purpose, steps</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 도구 테스트 없음(스킬 API 테스트만).</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>skill_find</code></h4>
+<ul>
+<li>설명: 저장된 스킬을 검색합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:459</code></li>
+<li>입력 스키마: 속성 <code>query</code> / 필수 <code>query</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 도구 테스트 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h3>자동화 (automation)</h3>
+<h4><code>schedule_create</code></h4>
+<ul>
+<li>설명: 예약 작업을 만듭니다. cron은 5필드(분 시 일 월 요일)이며 시간대는 Asia/Seoul입니다. 예: 매주 금 17시 = &quot;0 17 * * 5&quot;, 매일 9시 = &quot;0 9 * * *&quot;.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:469</code></li>
+<li>입력 스키마: 속성 <code>title, cron, prompt, timezone</code> / 필수 <code>title, cron, prompt</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 도구 직접 검증 없음(예약 API 테스트만 있음).</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h3>문맥·위임 (context)</h3>
+<h4><code>delegate_task</code></h4>
+<ul>
+<li>설명: 하위 에이전트에게 조사·정리 작업을 위임하고 보고를 받습니다. 하위 에이전트는 읽기 전용 도구(웹 검색·페이지 읽기·파일 읽기·기억 검색 등)만 사용하며 파일 수정·전송·승인은 하지 않습니다. 여러 자료를 조사해 요약하거나 본 작업과 분리된 문맥에서 확인이 필요할 때 사용하세요.</li>
+<li>구현 파일: <code>apps/gateway/src/tools.ts:498</code></li>
+<li>입력 스키마: 속성 <code>task, context</code> / 필수 <code>task</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: 자체 LLM(서브에이전트 루프), 읽기 전용 도구 7종</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — sub-agent delegation: delegate_task returns a sub-agent report, allowlist is read-only, no recursion, exposed in capabilities</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-live 헌법 제1조 조사 (§7-27)</li>
+<li>실패 시 복구: 실패 시 오류 보고; 재귀 위임 불가</li>
+<li>미해결 문제: 단일 역할·읽기 전용·최대 4스텝. 병렬·역할 분담 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>collect_activity</code></h4>
+<ul>
+<li>설명: 업무 내역을 수집합니다. AI 비서 작업·결과물, Hermes 세션 기록, 연결된 서비스(GitHub·Gmail·Calendar·Drive·Slack·로컬 폴더)에서 기간 내 기록을 모아 반환합니다. 업무보고/정리는 반드시 이 도구로 자료를 모은 뒤 작성하세요.</li>
+<li>구현 파일: <code>apps/gateway/src/context-tools.ts:11</code></li>
+<li>입력 스키마: 속성 <code>since, until, sources</code> / 필수 <code>since, until</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite + 연결된 외부 소스(현재 0개)</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 2건 — 2.0 activity collector: collects AI 비서 records and reports unconnected sources honestly; Korean business skill pack imports 14 skills into the user skill list</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 3회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 실외부 연결 0. 미연결 소스 표시만 확인.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h3>기억 (memory)</h3>
+<h4><code>search_everything</code></h4>
+<ul>
+<li>설명: 내 대화·기억·업무 기록·결과물을 한 번에 검색합니다. 과거에 했던 일을 다시 하거나 참고할 때 사용합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/context-tools.ts:30</code></li>
+<li>입력 스키마: 속성 <code>query</code> / 필수 <code>query</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 실행 증거 없음. 외부 서비스 검색 없음, 의미 검색 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h3>문맥·위임 (context)</h3>
+<h4><code>project_save</code></h4>
+<ul>
+<li>설명: 프로젝트(진행 중인 일, 마감일)를 등록하거나 갱신합니다. 마감 관리와 선제 제안에 사용됩니다.</li>
+<li>구현 파일: <code>apps/gateway/src/context-tools.ts:53</code></li>
+<li>입력 스키마: 속성 <code>name, description, due_at, status</code> / 필수 <code>name</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite projects</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 도구 직접 검증 없음(프로젝트 API CRUD 테스트 있음).</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>list_projects</code></h4>
+<ul>
+<li>설명: 등록된 프로젝트 목록과 마감 상태를 가져옵니다.</li>
+<li>구현 파일: <code>apps/gateway/src/context-tools.ts:71</code></li>
+<li>입력 스키마: 속성 <code>없음</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite projects</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 도구 직접 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>connections_overview</code></h4>
+<ul>
+<li>설명: 연결 가능한 서비스, 연결 상태, 최근 업무 수집 가능 여부를 한눈에 반환합니다. (list_available_connections와 동일 목적의 요약)</li>
+<li>구현 파일: <code>apps/gateway/src/context-tools.ts:81</code></li>
+<li>입력 스키마: 속성 <code>없음</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: connections 레지스트리·OAuth 상태(실계정 0)</li>
+<li>인증: 로그인 사용자 세션. 실제 서비스 호출은 제공자 OAuth 필요(현재 미연결)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 검증 없음. 연결 0 상태 응답만 가능.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>save_relationship</code></h4>
+<ul>
+<li>설명: 업무상 관련된 사람(고객·담당자·협력사 등)을 관계 기억에 저장하거나 갱신합니다. 이름이 같고 조직이 같으면 기존 정보를 갱신합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/context-tools.ts:94</code></li>
+<li>입력 스키마: 속성 <code>name, organization, role, email, phone, notes</code> / 필수 <code>name</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite relationships</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — relationships: upsert by name+org, search, tools, isolation</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 1회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 테스트 통과. 실모델 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>find_relationship</code></h4>
+<ul>
+<li>설명: 이름·조직·역할·메모로 관계 기억(업무상 아는 사람)을 검색합니다. 전화번호·이메일 등 연락처가 저장되어 있으면 함께 보여 줍니다.</li>
+<li>구현 파일: <code>apps/gateway/src/context-tools.ts:106</code></li>
+<li>입력 스키마: 속성 <code>query</code> / 필수 <code>query</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: SQLite relationships</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — relationships: upsert by name+org, search, tools, isolation</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 1회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 테스트 통과. 실모델 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h3>연결 (connectors)</h3>
+<h4><code>list_available_connections</code></h4>
+<ul>
+<li>설명: 연결할 수 있는 외부 서비스 목록과 각 서비스의 연결 상태·필요 권한·사용 가능 도구를 반환합니다. 사용자가 연동을 요청하거나 자료에 접근해야 할 때 먼저 호출합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/connections/tools.ts:47</code></li>
+<li>입력 스키마: 속성 <code>없음</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: connections 레지스트리·OAuth 상태(실계정 0)</li>
+<li>인증: 로그인 사용자 세션. 실제 서비스 호출은 제공자 OAuth 필요(현재 미연결)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>get_connection_status</code></h4>
+<ul>
+<li>설명: 특정 서비스(provider)의 연결 상태와 계정을 확인합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/connections/tools.ts:58</code></li>
+<li>입력 스키마: 속성 <code>provider</code> / 필수 <code>provider</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: connections 레지스트리·OAuth 상태(실계정 0)</li>
+<li>인증: 로그인 사용자 세션. 실제 서비스 호출은 제공자 OAuth 필요(현재 미연결)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 검증 없음. 실연결 사례 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>request_connection</code></h4>
+<ul>
+<li>설명: 사용자에게 특정 서비스 연결 카드를 채팅에 표시합니다. 연결되지 않은 서비스의 데이터가 필요한 요청을 받으면 기능이 없다고 답하지 말고 이 도구를 호출하세요. 연결이 끝나면 같은 작업이 자동으로 재개됩니다.</li>
+<li>구현 파일: <code>apps/gateway/src/connections/tools.ts:69</code></li>
+<li>입력 스키마: 속성 <code>provider, reason</code> / 필수 <code>provider, reason</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: connections 레지스트리·OAuth 상태(실계정 0)</li>
+<li>인증: 로그인 사용자 세션. 실제 서비스 호출은 제공자 OAuth 필요(현재 미연결)</li>
+<li>테스트: 2건 — 2.0 connection flow: request_connection pauses the run, connecting resumes and completes it; 2.0 activity collector: collects AI 비서 records and reports unconnected sources honestly</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 5회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: mock 흐름 테스트 있음. 실제 OAuth는 미검증.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>disconnect_connection</code></h4>
+<ul>
+<li>설명: 연결된 서비스 연결을 해제합니다. 외부 서비스 접근을 끊는 작업이므로 사용자 승인이 필요합니다.</li>
+<li>구현 파일: <code>apps/gateway/src/connections/tools.ts:87</code></li>
+<li>입력 스키마: 속성 <code>provider</code> / 필수 <code>provider</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: connections 레지스트리·OAuth 상태(실계정 0)</li>
+<li>인증: 로그인 사용자 세션. 실제 서비스 호출은 제공자 OAuth 필요(현재 미연결)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: 직접 검증 없음. 승인 게이트 대상.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h3>브라우저 (browser)</h3>
+<h4><code>browser_open</code></h4>
+<ul>
+<li>설명: 실제 브라우저(Chrome)로 웹페이지를 연다. 공개 URL만 허용. 열고 나서 접근성 스냅샷(요소 참조 @eN)을 함께 반환한다. URL은 공개 인터넷 주소만 허용합니다(내부망·로컬 주소 차단).</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:118</code></li>
+<li>입력 스키마: 속성 <code>url</code> / 필수 <code>url</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 3건 — agent-browser adapter: tools registered, mutations require approval, SSRF and ref validation enforced; admin tool permissions restrict a user to allowed tool patterns and block disallowed tool execution; capability gateway exposes unified records and selects tools by request context</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 8회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: mock 테스트만. 실사이트 E2E 없음(P0).</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>browser_snapshot</code></h4>
+<ul>
+<li>설명: 현재 브라우저 페이지의 접근성 스냅샷을 읽는다. 요소 참조(@e1 등)가 포함되며, 페이지가 바뀌면 다시 호출해야 한다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:138</code></li>
+<li>입력 스키마: 속성 <code>scope, interactive_only</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 1건 — agent-browser adapter: tools registered, mutations require approval, SSRF and ref validation enforced</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 1회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: mock 테스트만. 실사이트 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>browser_click</code></h4>
+<ul>
+<li>설명: 브라우저 페이지에서 요소를 클릭한다. 외부 변경이 발생할 수 있어 사용자 승인 후 실행된다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:151</code></li>
+<li>입력 스키마: 속성 <code>ref</code> / 필수 <code>ref</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: external, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 3건 — agent-browser adapter: tools registered, mutations require approval, SSRF and ref validation enforced; admin tool permissions restrict a user to allowed tool patterns and block disallowed tool execution; capability gateway exposes unified records and selects tools by request context</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 4회</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: mock 테스트(승인 게이트)만. 실사이트 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>browser_fill</code></h4>
+<ul>
+<li>설명: 입력란의 내용을 지우고 텍스트를 입력한다(폼 작성). 사용자 승인 후 실행된다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:169</code></li>
+<li>입력 스키마: 속성 <code>ref, text</code> / 필수 <code>ref, text</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: external, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 1건 — agent-browser adapter: tools registered, mutations require approval, SSRF and ref validation enforced</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 1회</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: mock 테스트만. 실사이트 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>browser_type</code></h4>
+<ul>
+<li>설명: 현재 포커스된 곳에 키보드 입력을 보낸다(browser_fill이 안 먹는 입력란에 사용). 사용자 승인 후 실행된다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:181</code></li>
+<li>입력 스키마: 속성 <code>ref, text</code> / 필수 <code>text</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: external, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: 직접 검증 없음. 실사이트 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>browser_press</code></h4>
+<ul>
+<li>설명: 키를 누른다(예: Enter, Tab, Escape, Control+a). 사용자 승인 후 실행된다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:193</code></li>
+<li>입력 스키마: 속성 <code>key</code> / 필수 <code>key</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: external, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 1건 — agent-browser adapter: tools registered, mutations require approval, SSRF and ref validation enforced</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 1회</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: mock 테스트만. 실사이트 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>browser_select</code></h4>
+<ul>
+<li>설명: 드롭다운(select)에서 값을 선택한다. 사용자 승인 후 실행된다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:205</code></li>
+<li>입력 스키마: 속성 <code>ref, value</code> / 필수 <code>ref, value</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: external, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: 직접 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>browser_scroll</code></h4>
+<ul>
+<li>설명: 페이지를 스크롤한다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:217</code></li>
+<li>입력 스키마: 속성 <code>direction, amount</code> / 필수 <code>direction</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>browser_wait</code></h4>
+<ul>
+<li>설명: 페이지 변화를 기다린다. 텍스트·URL 패턴·로드 상태·밀리초 중 하나를 지정한다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:229</code></li>
+<li>입력 스키마: 속성 <code>text, url, ms</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>browser_screenshot</code></h4>
+<ul>
+<li>설명: 현재 페이지 화면을 캡처해 결과물(이미지)로 첨부한다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:244</code></li>
+<li>입력 스키마: 속성 <code>full_page</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>browser_tabs</code></h4>
+<ul>
+<li>설명: 열려 있는 브라우저 탭 목록을 보여준다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:260</code></li>
+<li>입력 스키마: 속성 <code>없음</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>browser_switch_tab</code></h4>
+<ul>
+<li>설명: 지정한 탭으로 전환한다(예: t2). 전환 후에는 browser_snapshot을 다시 호출해야 한다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:270</code></li>
+<li>입력 스키마: 속성 <code>tab</code> / 필수 <code>tab</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>browser_download</code></h4>
+<ul>
+<li>설명: 요소를 클릭해 파일을 내려받아 결과물로 저장한다. 사용자 승인 후 실행된다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:282</code></li>
+<li>입력 스키마: 속성 <code>ref, filename</code> / 필수 <code>ref</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: external, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: 직접 검증 없음. 승인 대상.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>browser_upload</code></h4>
+<ul>
+<li>설명: 작업 공간(files)의 파일을 웹페이지 업로드 입력란에 첨부한다. 사용자 승인 후 실행된다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:301</code></li>
+<li>입력 스키마: 속성 <code>ref, path</code> / 필수 <code>ref, path</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: external, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: 직접 검증 없음. 승인 대상.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h4><code>browser_close</code></h4>
+<ul>
+<li>설명: 이 사용자의 브라우저 세션을 닫는다.</li>
+<li>구현 파일: <code>apps/gateway/src/browser.ts:316</code></li>
+<li>입력 스키마: 속성 <code>없음</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: cli, resource: medium)</li>
+<li>외부 의존성: agent-browser 0.45.1 CLI + Chromium 세션</li>
+<li>인증: 로그인 사용자 + agent-browser 세션(사이트 로그인은 사용자 몫)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: 레지스트리 등록·코드 존재, 실행 증거 없음</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 직접 검증 없음.</li>
+<li>상태 배지: IMPLEMENTED</li>
+</ul>
+<h3>미디어 (media)</h3>
+<h4><code>media_probe</code></h4>
+<ul>
+<li>설명: 작업 공간의 영상/오디오 파일 정보를 조회한다(길이, 해상도, 코덱, 프레임레이트, 크기). ffprobe 사용.</li>
+<li>구현 파일: <code>apps/gateway/src/media.ts:57</code></li>
+<li>입력 스키마: 속성 <code>file</code> / 필수 <code>file</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: cli, resource: medium)</li>
+<li>외부 의존성: ffmpeg CLI</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — media capabilities (ffmpeg): probe, extract audio, trim run real ffmpeg inside workspace; path escape blocked; approval risk</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 3회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 실제 ffmpeg 테스트 통과. 실모델 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>ffmpeg_extract_audio</code></h4>
+<ul>
+<li>설명: 영상 파일에서 오디오를 추출해 결과물 폴더에 저장한다(mp3/wav/m4a). 승인이 필요하다.</li>
+<li>구현 파일: <code>apps/gateway/src/media.ts:95</code></li>
+<li>입력 스키마: 속성 <code>file, format, output</code> / 필수 <code>file</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: write, transport: cli, resource: medium)</li>
+<li>외부 의존성: ffmpeg CLI</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — media capabilities (ffmpeg): probe, extract audio, trim run real ffmpeg inside workspace; path escape blocked; approval risk</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 3회</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: 실제 ffmpeg 테스트 통과. 대용량 파일 시간 제한 미측정.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>ffmpeg_trim</code></h4>
+<ul>
+<li>설명: 영상 파일의 구간을 잘라 새 mp4로 저장한다(시작 초, 길이 초). 승인이 필요하다.</li>
+<li>구현 파일: <code>apps/gateway/src/media.ts:125</code></li>
+<li>입력 스키마: 속성 <code>file, start_sec, duration_sec, output</code> / 필수 <code>file</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts) + 승인 게이트</li>
+<li>필요 권한: approval (risk: approval, sideEffect: write, transport: cli, resource: medium)</li>
+<li>외부 의존성: ffmpeg CLI</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — media capabilities (ffmpeg): probe, extract audio, trim run real ffmpeg inside workspace; path escape blocked; approval risk</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 4회</li>
+<li>실패 시 복구: 승인 거부 시 실행하지 않고 종료(거부 최종). 외부 부작용이 있는 작업은 자동 재시도 금지</li>
+<li>미해결 문제: 실제 ffmpeg 테스트 통과. 실모델 E2E 없음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h3>미니앱 (miniapp)</h3>
+<h4><code>create_miniapp</code></h4>
+<ul>
+<li>설명: 자연어 요청으로 만든 인터랙티브 미니앱(json-render 스펙)을 사용자 계정에 저장한다. 미니앱 탭과 채팅에서 바로 렌더링된다. 미니앱 스펙 형식(JSON): {&quot;root&quot;:&quot;&lt;요소키&gt;&quot;,&quot;state&quot;:{...초기상태},&quot;elements&quot;:{&quot;&lt;키&gt;&quot;:{&quot;type&quot;:&quot;&lt;컴포넌트&gt;&quot;,&quot;props&quot;:{...},&quot;children&quot;:[&quot;&lt;자식키&gt;&quot;,...]}}}
+허용 컴포넌트: Stack, Card, Heading, Text, Badge, Button, Input, Checkbox, Table, List, Progress, Divider. 이 외의 type은 렌더링되지 않는다.
+Stack(direction: vertical|horizontal, gap: sm|md|lg)과 Card(title, description)가 레이아웃 컨테이너이며 children 배열로 자식을 연결한다.
+Heading(text, level: h1|h2|h3), Text(text, muted), Badge(text, tone: default|ok|warn), Divider()는 표시용이다.
+Input(label, placeholder, value: {&quot;$bindState&quot;:&quot;/경로&quot;}), Checkbox(label, checked: {&quot;$bindState&quot;:&quot;/경로&quot;})는 state와 양방향 연결된다.
+Button(label, tone: primary|ghost|danger)은 on.press에 {&quot;action&quot;:&quot;setState&quot;,&quot;params&quot;:{&quot;statePath&quot;:&quot;/경로&quot;,&quot;value&quot;:값}}로 상태를 바꾼다.
+Table(columns: [문자열], rows: [[문자열]])과 List(items: [문자열]), Progress(value: 0~100, label)도 사용 가능하다.
+모든 요소 키는 root에서 children으로 이어져야 한다. 같은 key를 중복 정의하지 않는다.</li>
+<li>구현 파일: <code>apps/gateway/src/miniapps.ts:187</code></li>
+<li>입력 스키마: 속성 <code>name, description, spec</code> / 필수 <code>name, spec</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: json-render 스펙 검증 + SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — Phase 7: json-render mini apps — create via tool, validate spec, list/update/delete via API</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-miniapp 실모델 생성 19요소 (§7-35)</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 실모델 E2E 통과. 실행 중 오류 시 모델이 자가 수정 호출한 사례 있음.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>get_miniapp</code></h4>
+<ul>
+<li>설명: 미니앱 하나의 이름·설명·버전과 전체 json-render 스펙을 반환한다. 기존 미니앱을 고치기 전에 반드시 이 도구로 현재 스펙을 읽고, 필요한 부분만 바꿔 update_miniapp에 넘긴다.</li>
+<li>구현 파일: <code>apps/gateway/src/miniapps.ts:210</code></li>
+<li>입력 스키마: 속성 <code>id</code> / 필수 <code>id</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: json-render 스펙 검증 + SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 1건 — miniapp tools: get_miniapp returns spec, name-only update keeps spec, empty update rejected</li>
+<li>Mock 검증: 예 / 실모델 호출: 아니오 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: core.test.ts 언급 3회</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 단위 테스트만. 실모델 호출은 사용된 적 없음(모델이 list로 대체).</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED MOCK_VERIFIED</li>
+</ul>
+<h4><code>update_miniapp</code></h4>
+<ul>
+<li>설명: 기존 미니앱을 수정한다. name/description만 주면 이름·설명만 바뀌고 스펙은 그대로다. 스펙 내용을 고칠 때는 get_miniapp으로 현재 스펙을 읽어 필요한 부분만 바꾼 전체 spec을 전달한다.</li>
+<li>구현 파일: <code>apps/gateway/src/miniapps.ts:221</code></li>
+<li>입력 스키마: 속성 <code>id, spec, name, description</code> / 필수 <code>id</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: write, transport: native, resource: light)</li>
+<li>외부 의존성: json-render 스펙 검증 + SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 2건 — Phase 7: json-render mini apps — create via tool, validate spec, list/update/delete via API; miniapp tools: get_miniapp returns spec, name-only update keeps spec, empty update rejected</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-miniapp 이름 변경 v3 (§7-35)</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 실모델 E2E에서 이름 변경(v3) 검증. 스펙 부분 수정은 실모델 미검증.</li>
+<li>상태 배지: IMPLEMENTED UNIT_VERIFIED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h4><code>list_miniapps</code></h4>
+<ul>
+<li>설명: 내가 만든 미니앱 목록을 반환한다.</li>
+<li>구현 파일: <code>apps/gateway/src/miniapps.ts:236</code></li>
+<li>입력 스키마: 속성 <code>없음</code> / 필수 <code>없음</code></li>
+<li>실행 엔진: 게이트웨이 도구 루프(runtime.ts)</li>
+<li>필요 권한: safe(자동 실행) (risk: safe, sideEffect: read, transport: native, resource: light)</li>
+<li>외부 의존성: json-render 스펙 검증 + SQLite</li>
+<li>인증: 로그인 사용자 세션(run 소유자)</li>
+<li>테스트: 0건 — 없음</li>
+<li>Mock 검증: 아니오 / 실모델 호출: 예 / 실제 외부 서비스 실행: 아니오</li>
+<li>결과 검증 방법: e2e-miniapp 2턴 조회 (§7-35)</li>
+<li>실패 시 복구: 오류를 결과 문자열(ok:false)로 반환, run은 계속 진행</li>
+<li>미해결 문제: 실모델 E2E 통과.</li>
+<li>상태 배지: IMPLEMENTED LIVE_MODEL_VERIFIED</li>
+</ul>
+<h2>5. Phase 0에서 드러난 우선 격차</h2>
+<ol>
+<li><strong>실인증 외부 서비스 0개</strong> — 연결 9종은 정의·OAuth 구조만 있고 실계정 검증이 없다. 연결 도구 6개와 <code>collect_activity</code>는 모두 실서비스 기준 미검증이다.</li>
+<li><strong>브라우저 15개 중 5개만 모의 테스트</strong> — 실사이트 E2E가 없고 나머지 10개는 테스트조차 없다.</li>
+<li><strong>OS 격리 부재</strong> — <code>run_python</code>·<code>run_node</code>는 작업 폴더·환경변수 세정·시간 제한만 있고 OS 수준 격리가 없다.</li>
+<li><strong>실행 증거 없는 도구 21개</strong> — 테스트도 실모델 호출도 없는 도구가 21개(40.4%)다.</li>
+<li><strong>Mock 통과가 실연동을 뜻하지 않는 도구</strong> — 문서 생성(<code>make_docx</code>,<code>make_pdf</code>,<code>read_pdf</code>), <code>memory_search</code>, <code>run_python</code>/<code>run_node</code>, 연결 6종, 브라우저 15종, 미디어 3종.</li>
+</ol>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

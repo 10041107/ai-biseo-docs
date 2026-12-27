@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>피클(Pickle) 정렬 보고서 — &quot;피클처럼 행동&quot;하려면 무엇을 더 해야 하는가 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>피클(Pickle) 정렬 보고서 — &quot;피클처럼 행동&quot;하려면 무엇을 더 해야 하는가</h1>
+<p>작성: 2026-12-22 (KST)
+대상: ai-biseo (studio3)
+목적: (1) 현재까지 진행 상태 정리, (2) &quot;피클처럼 행동&quot;하기 위한 격차·작업 목록, (3) 웹에서 수집한 &quot;피클 에이전트&quot; 정보 정리(출처·시점 포함).</p>
+<hr>
+<h2>핵심 전제 — &quot;피클&quot;은 두 가지를 가리킨다</h2>
+<p>사용자가 말하는 &quot;피클처럼 행동&quot;은 맥락상 <strong>두 개의 서로 다른 대상을 합쳐</strong> 보고 있으므로, 먼저 분리한다.</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>실체</th>
+<th>정체</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>① 피클 (이 비서)</td>
+<td>이 Hermes 프로필의 인격·행동모델 (SOUL)</td>
+<td>말투·감정 상태·기억·자율성 모드·상담사·능동 브리핑·정직성 규칙</td>
+</tr>
+<tr>
+<td>② Pickle (제품)</td>
+<td>pickle.com — YC 출신 한국/일본 개인 AI 에이전트</td>
+<td>전화 대행·브라우저 업무 대행·Vault·승인 카드·접근 로그·A2A 네트워크</td>
+</tr>
+</tbody></table>
+<p>&quot;AI 비서가 피클처럼 행동하게 하려면&quot;을 정확히 해석하면:</p>
+<ul>
+<li><strong>①에서</strong> → AI 비서 에이전트의 <em>페르소나·행동·기억·자율성·감정</em> 계층을 이 피클의 SOUL 규칙처럼 이식.</li>
+<li><strong>②에서</strong> → pickle.com이 하는 <em>업무 대행·보안·승인·연결</em> 기능을 레퍼런스로 삼아 AI 비서의 격차를 메움.</li>
+</ul>
+<p>아래는 이 두 축을 모두 담는다.</p>
+<hr>
+<h2>1. 수집한 &quot;피클 에이전트&quot; 정보 요약 (출처·시점 포함)</h2>
+<h3>1-1. Pickle (pickle.com) — 제품 개요</h3>
+<ul>
+<li><strong>정체</strong>: &quot;Your own AI agent&quot; — 전화를 걸고, 예약하고, 주문하고, 친구의 에이전트와 대화하는 개인 AI 에이전트 앱. (<a href="https://pickle.com/">pickle.com</a>, 2026-12 접속)</li>
+<li><strong>발표 포지션</strong>: &quot;Where AI and people become true friends&quot; / &quot;invisible super-app&quot; (또 다른 챗봇·슈퍼앱 대신, 일상 행정을 자율 백그라운드 도구 실행으로 대체).<ul>
+<li>출처: <a href="https://pickle.com/en">pickle.com/en</a>, <a href="https://www.ycombinator.com/companies/pickle-2">YC Pickle</a></li>
+</ul>
+</li>
+<li><strong>창업자</strong>: Daniel Park(CEO, 의대 중퇴), Sanio Jung·Hojin Yu(ML/인프라), Emmett Kim(제품) — YC 출신.<ul>
+<li>출처: <a href="https://www.ycombinator.com/companies/pickle-2">ycombinator.com/companies/pickle-2</a></li>
+</ul>
+</li>
+<li><strong>성과 지표</strong>: 한국 사용자 70만+, D1 리텐션 70%+, 바이럴 K-factor &gt; 1.2, 한국·일본부터 Kakao/LINE·로컬 신원·결제 레일에 통합 → 아시아 6.7억 명의 &quot;소비자 실행 계층&quot;.<ul>
+<li>출처: <a href="https://www.koreaherald.com/article/10958329">koreaherald.com/10958329</a> (2026-12-03), YC 페이지</li>
+</ul>
+</li>
+<li><strong>Google Play</strong>: 4.9★, 500K+ 다운로드, com.pickle.client (2026-12-04 기준).</li>
+<li><strong>A2A 네트워크</strong>: 각 사용자에게 영속 기억·로컬 맥락을 가진 전담 에이전트가 붙고, 피클끼리 서로 연결되어 일정 조율·추천 교환·공동 심부름 위임.</li>
+</ul>
+<h3>1-2. Pickle의 핵심 기능 (공식 Help 기준)</h3>
+<ol>
+<li><strong>채팅·통화</strong>: 문자 채팅과 음성 통화가 하나의 연속 대화. &quot;친구와 대화하는 대신 일 처리&quot; 중심. (<a href="https://pickle.com/help/start/what-is-pickle">what-is-pickle</a>)</li>
+<li><strong>업무 위임(Tasks)</strong>: 웹사이트를 사람처럼 조작해 처리, 온라인 불가 시 직접 전화. 예) 식당·병원 예약, 티켓 구매, 강좌 신청, 주문·반품·구독 취소, 집주인·고객센터 통화. (<a href="https://pickle.com/help/tasks/delegate">delegate</a>)</li>
+<li><strong>연결(Connections)</strong>: Google·Microsoft·Slack·Notion·연락처·캘린더 등 계정 연결 → 이메일/일정에서 예약 확인·일정 변경 추적.</li>
+<li><strong>Vault·결제</strong>: 사이트 로그인·카드를 Vault에 저장(기기에서 생성된 키로 암호화, AI에는 값 비노출), 결제 시 자동 입력.</li>
+<li><strong>결제 전 확인(confirm-before-payment)</strong>: 결제·예약처럼 되돌리기 어려운 일은 <strong>승인 카드(Approve/Decline)</strong> 를 띄움. 결제 직전 금액이 올라가면(예: 25,000→31,000원) 차액을 보여주고 <strong>다시 질문</strong>. 팁 등 사용자 몫 금액은 임의 결정하지 않음. 같은 오류 2회 실패 시 중단·보고.</li>
+<li><strong>작업 상태·변경·취소</strong>: 작업 카드로 진행 표시(Working/Waiting/Done/Failed/Canceled), 실행 중 &quot;6명을 7명으로 바꿔줘&quot; 같은 지시는 새 작업으로 다시 시작하지 않고 진행 중 작업에 반영. (<a href="https://pickle.com/help/tasks/check-and-cancel">check-and-cancel</a>)</li>
+<li><strong>기억(Bubbles)</strong>: 대화하며 배운 기억을 프로필에서 읽기·편집·삭제.</li>
+<li><strong>친구·다른 피클</strong>: Pickle ID·QR·연락처로 추가, 공유 수준(sharing level)별 통제. 비-피클 대상은 전화로 연락.</li>
+<li><strong>사용량 한도(Credits)</strong>: 주간 한도, 매주 월요일 04:00(PT) 리셋. 한도 도달 시 새 작업 불가, 예약 작업 skip, 업그레이드 안내. (<a href="https://pickle.com/help/credits/usage-credits">usage-credits</a>)</li>
+</ol>
+<h3>1-3. Pickle의 보안·프라이버시 모델 (차별화 포인트)</h3>
+<p>핵심 4원칙: <strong>소유권 / 최소 권한 / 투명성 / 검증 가능성</strong>. (<a href="https://pickle.com/privacy">privacy</a>)</p>
+<ul>
+<li><strong>암호화(Encryption)</strong>: 비밀번호·카드·연결 계정은 <strong>기기에서 생성된 키</strong>로 암호화, 원본 키는 기기(iCloud Keychain/Android)에만 있고 서버에 없음. 대화·기억은 서버 키로 별도 암호화.</li>
+<li><strong>격리(Isolation) — 3개 공간 분리</strong>:<ol>
+<li><strong>Sealed Vault</strong> (AWS Nitro Enclaves) — 카드·계정 자격 증명 해제 전용, 로그인 불가·저장 안 함·공개 프로그램 검증 가능.</li>
+<li><strong>Virtual Browser</strong> — 사용자별 독립 브라우저, 작업 종료 시 닫힘, 로그인 상태만 암호화 보존.</li>
+<li><strong>File Workspace</strong> — 파일 생성·편집 프로그램 실행 격리 환경(본인 작업 공간만, Vault·내부망 접근 불가).</li>
+</ol>
+</li>
+<li><strong>제어(Control) — 접근 로그(Access Log)</strong>: 카드·계정을 쓸 때마다 secure server가 <strong>사용 전에 기록</strong>을 남김(순번·서명·체인). 1년간 삭제 불가, 팀도 못 읽음. 휴대폰이 직접 무결성 검증(&quot;All records verified&quot;). 7일간 Read/Sent/Deleted 수치 표시.</li>
+<li><strong>접근 기간(Keep access)</strong>: 1~30일 설정, 그 기간 동안 앱을 안 열면 자동으로 카드·계정 접근 차단.</li>
+<li><strong>권한 분리</strong>: 피클(AI)은 대화·기억·읽은 내용만 알고, 비밀번호·카드·CVC·연결 토큰은 절대 못 봄. 팀은 사고·법률 대응 시에만 열람(모든 열람 로그 기록).</li>
+</ul>
+<h3>1-4. Pickle의 행동·실시간 상호작용 (Research)</h3>
+<ul>
+<li><strong>&quot;Critter act in real time&quot;</strong> (2026-07-18): Blender Studio의 Critter 캐릭터를 실시간 대화 중 행동하는 AI 존재로 만든 엔지니어링 글.<ul>
+<li>핵심: &quot;개인 AI는 맥락을 통해 개인이 된다, 맥락은 매일의 대화를 통해 자란다&quot; — 도구가 아니라 <strong>존재감(presence)</strong>.</li>
+<li>말이 끝나기 전 응답을 추론, 얼굴 아래는 학습 가중치 없이 <strong>순수 계산으로 신체를 파생</strong>(회전 3.5배 증폭, Critter 필름에서 타이밍 추출), 눈만 &quot;취향&quot;이 들어가는 유일한 지점.</li>
+<li>한계·다음: 현재는 turn 이벤트만 받아 &quot;너 지금 말하고 있음&quot;은 알지만 <em>의미</em>는 모름 → 다음은 사용자 스트림 입력, 최종적으로 <strong>LLM이 도구 호출만으로 실시간 몸을 지휘</strong>하는 방향.</li>
+<li>출처: <a href="https://www.pickle.com/how-we-make-critter-act-in-real-time">pickle.com/how-we-make-critter-act-in-real-time</a></li>
+</ul>
+</li>
+<li><strong>아시아 A2A 네트워크</strong>: 영속 기억·로컬 맥락을 가진 전담 에이전트가 사용자별로 붙고 피클끼리 연결 → 일정 조율·추천 교환·공동 심부름. (YC 페이지)</li>
+</ul>
+<h3>1-5. 유의 사항 (부정 신호도 수집)</h3>
+<ul>
+<li><strong>&quot;Why Korea Blocked the Pickle AI agent&quot;</strong> — 한국 통신사·네이버·카카오·쿠팡이 Pickle을 제한했다는 보도 존재. 업무 위임 전 확인할 5가지 체크 항목 소개. (검색 결과, 구체 내용은 원문 링크 필요)</li>
+<li>이는 &quot;대행 에이전트가 실제 결제·예약·로그인을 대신할 때&quot; 플랫폼·통신사·정책 경계와 부딪힐 수 있음을 의미 → AI 비서도 외부 서비스 대행 기능을 넣을 때 이 제약을 설계에 반영해야 함.</li>
+</ul>
+<hr>
+<h2>2. ai-biseo — 현재 어디까지 왔는가</h2>
+<p>기준: HEAD <code>4c38093</code>(2026-12-22), 자동 테스트 <strong>77/77</strong>, typecheck 0.</p>
+<h3>2-1. 골격 (완료·실검증)</h3>
+<ul>
+<li>Nod(엔진)·OpenFuse·OpenBot 클론·분석, API 경계 너머 결합. 원본 미수정·SHA 기록.</li>
+<li><strong>게이트웨이</strong>: Hono + node:sqlite, 127.0.0.1:4390. 인증·세션·역할·격리·레이트리밋·Origin 검사. AG-UI SSE + 이벤트 재연결/재생.</li>
+<li><strong>엔진 선택</strong>: <code>chooseEngine</code>이 한 번만 결정 — Nod 어댑터 / 내장 런타임(OpenRouter) / mock.</li>
+<li><strong>모델</strong>: OpenRouter <code>deepseek/deepseek-v4.1-flash-1214</code> 실연동 확인, 도구 호출·usage 원장 동작.</li>
+</ul>
+<h3>2-2. 실행·도구 계층 (완료)</h3>
+<ul>
+<li>도구 <strong>54개</strong>(<code>self_drive</code> 포함): 파일/Python/Node/xlsx/docx/pdf/PDF읽기/웹검색·읽기·다운로드, 브라우저 15종(agent-browser), MCP SDK 동적 등록, MCP Apps(게이트웨이+렌더러), FFmpeg 미디어 3종, <code>delegate_parallel</code>(8역할 멀티에이전트), <code>delegate_task</code> 하위 위임.</li>
+<li><strong>샌드박스</strong>: Docker 코드 실행(네트워크 차단·루트 읽기전용·메모리 256MB 제한 실검증), 원격 Worker, link/junction 사전 거부.</li>
+<li><strong>승인 게이트</strong>: 되돌릴 수 없는 행동(삭제·외부발신 등)은 승인 카드. 실보안 E2E 9/9(거부·승인·격리·탈출 차단).</li>
+<li><strong>Nod 실연동</strong>: Docker Desktop 실제 실행, 실모델 응답, <code>succeeded</code> 상태 정규화 버그 수정, <code>NOD_ALLOWED_USER_IDS</code> 사용자 제한.</li>
+</ul>
+<h3>2-3. 기억·자율성 계층 (완료)</h3>
+<ul>
+<li>기억 7계층(<code>memory-layers.ts</code>), FTS5+sqlite-vec 하이브리드 검색(<code>hybrid-search.ts</code>), 개인 문맥 해결기(<code>context-resolver.ts</code>: 상대 날짜·참조·호칭·별칭·선호/수정/성공/실패).</li>
+<li>Task 상태 머신 13단계·lease/heartbeat·steer·체크포인트, WorkMap(React Flow) 관제, 원격 실행 워커.</li>
+<li>능동 제안·브리핑(<code>proactive.ts</code>)·스케줄러(5필드 cron)·알림 센터, 문맥 압축, 메시지 대기열, 스킬 자동 초안, 진행 중 상태는 규칙 기반 즉답.</li>
+</ul>
+<h3>2-4. 표면 (완료)</h3>
+<ul>
+<li>한국어 웹 UI(채팅·작업·기억·스킬·예약·프로젝트·미니앱·브라우저·MCP·결과물·설정·관리자), assistant-ui 도입(이력·스트리밍·composer), 음성 입력·TTS, 마스코트, PWA, 결과물 갤러리, 작업 지도, 미니앱(json-render + Puck 시각 편집).</li>
+</ul>
+<h3>2-5. 아직 안 된 것(요약 — 상세는 FEATURE_GAPS.md)</h3>
+<ul>
+<li>실계정 외부 서비스 연동 0건(Gmail/Calendar/Drive/Slack/Notion/GitHub 등 — OAuth 정의만 존재).</li>
+<li>개발 편의용 <code>docs/…</code>도 있으나, 평가는 7개 E2E + 9개 보안뿐(목표 100 시나리오).</li>
+<li>assistant-ui <strong>승인 플로우 이관</strong>, 전문 Capability(OpenCode/Dyad/ComfyUI/Blender 등), Tauri/Expo 모바일, LiveKit 음성통화·전화대행, VRM/3D World — 미착수.</li>
+<li>보안 F-1~F-8, 의미 검색 임베딩 비용·품질 검증, 사용자 격리 E2E 세부 보완.</li>
+</ul>
+<hr>
+<h2>3. &quot;피클처럼 행동&quot;하려면 — 격차와 작업 목록</h2>
+<p>아래는 ①(이 피클의 행동모델)와 ②(pickle.com 기능)를 AI 비서에 대응시켜 정리. 이미 있는 것은 &quot;갖춤&quot;, 없는 것은 할 일로 나눈다.</p>
+<h3>3-1. ① 이 피클(SOUL)의 행동 계층 → AI 비서에 이식</h3>
+<table>
+<thead>
+<tr>
+<th>피클 행동 요소</th>
+<th>AI 비서 현재</th>
+<th>할 일 (우선순위)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>말투</strong> — 해요체, 결론 먼저, 3문장 이내, 표·보고서는 3항목 비교 시만</td>
+<td>✅ 2026-12-22 이식 (<code>persona.ts</code> → 시스템 프롬프트)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>감정 상태</strong> — 계산·감쇠·사건 반영, 말투로만 드러냄</td>
+<td>✅ 2026-12-22 이식 (<code>emotion.ts</code> + <code>/api/emotion</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>자율성 모드</strong> — FAST/CONVERSATION/TASK/GOAL/PROACTIVE/REFLECTION</td>
+<td>✅ 2026-12-22 이식 (<code>autonomy.ts</code>: 판별·모드별 스텝 예산·지침, <code>biseo.mode</code> 이벤트)</td>
+<td>PROACTIVE 예약 실행 연동은 선택</td>
+</tr>
+<tr>
+<td><strong>기억</strong> — 세션 시작 시 INDEX 훑고 관련 노트만 open, 출처·시점 표기</td>
+<td>기억 7계층·하이브리드 검색 있음</td>
+<td>🟢 대부분 갖춤 → 출처·시점·추측 표시 규칙만 확인</td>
+</tr>
+<tr>
+<td><strong>정직성</strong> — 안 한 일은 안 했다고, 추측≠기억</td>
+<td>✅ 2026-12-22 정책 명문화 (<code>persona.ts</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>능동·알림</strong> — 하루 3회, 23–08 회피</td>
+<td>스케줄러·proactive·알림 있음</td>
+<td>🟢 갖춤 → 조용한 시간 회피 규칙 명시</td>
+</tr>
+<tr>
+<td><strong>상담사 역할</strong> — 기분·수면·스트레스에 companion-care 첫 반응</td>
+<td>✅ 2026-12-22 이식 (<code>care.ts</code>: 상담사 역할 + 위기 프로토콜 1393/1577-0199)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>자기 지향</strong> — 미루기·습관·루틴에 self-director</td>
+<td>✅ 2026-12-22 이식 (<code>self-drive.ts</code>: WOOP·if-then 3개 제한·각성별 호흡·이행/미이행 기록·복구 장면·회고·평가 격리, <code>self_drive</code> 도구·<code>GET /api/self-drive</code>)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>자율성·승인</strong> — ASK/ALLOW/DENY 판정, 값에 묶인 승인</td>
+<td>승인 게이트 + 2026-12-22 &quot;값이 바뀌면 재승인&quot;·&quot;같은 오류 2회 중단&quot; 프롬프트·코드 반영</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>정직한 완료 보고</strong> — 바뀐 것/검증 결과/남은 문제 3줄</td>
+<td>보고 구조는 있음</td>
+<td>🟢 문체만 정렬</td>
+</tr>
+</tbody></table>
+<p><strong>결론(①)</strong>: 가장 시급한 결여는 <strong>감정 상태 모듈, 말투·정직성 프롬프트 정책, 상담사 역할</strong> 세 가지다. 나머지는 대부분 이미 갖췄거나 문체 정렬 수준.</p>
+<h3>3-2. ② pickle.com 기능 → AI 비서에 대응(레퍼런스)</h3>
+<table>
+<thead>
+<tr>
+<th>Pickle 기능</th>
+<th>AI 비서 대응 상태</th>
+<th>할 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>웹 업무 대행(브라우저)</td>
+<td>브라우저 15종 + 직접 조작 전환</td>
+<td>🟡 실사이트 E2E(E2E 시나리오 확충)</td>
+</tr>
+<tr>
+<td>전화 대행</td>
+<td>미구현(LiveKit 제외 결정)</td>
+<td>⚪ 사용자 판단 보류(정책·통신사 제약)</td>
+</tr>
+<tr>
+<td>가상 브라우저 격리</td>
+<td>원격 Worker·Docker 샌드박스로 부분 충족</td>
+<td>🟡 &quot;작업 종료 시 브라우저 닫기&quot; 명시</td>
+</tr>
+<tr>
+<td>Sealed Vault(카드·로그인 암호화)</td>
+<td><code>config/openrouter.key</code>·vault.key만, 카드 저장 없음</td>
+<td>⚪ 필요 시 도입(현재 범위 밖)</td>
+</tr>
+<tr>
+<td>결제 전 확인(차액 재질문)</td>
+<td>승인 게이트 있음</td>
+<td>🟡 &quot;금액·항목 변경 시 재승인&quot; 규칙 명시</td>
+</tr>
+<tr>
+<td>접근 로그(Access Log)</td>
+<td>감사 로그·활동 수집 있음</td>
+<td>🟢 거의 갖춤 → 무결성 검증만 선택</td>
+</tr>
+<tr>
+<td>접근 기간(1~30일 자동 차단)</td>
+<td>세션 만료는 있음</td>
+<td>🟡 연결 토큰 유효기간 정책</td>
+</tr>
+<tr>
+<td>Connections(이메일·캘린더 등)</td>
+<td>OAuth 정의만, 실계정 0</td>
+<td>🔴 실계정 연동 1개라도(Gmail·Calendar)</td>
+</tr>
+<tr>
+<td>기억 Bubbles(읽기·편집·삭제)</td>
+<td>기억 관리 UI 있음</td>
+<td>🟢 갖춤</td>
+</tr>
+<tr>
+<td>친구·다른 에이전트 A2A</td>
+<td>멀티에이전트(내부)는 있으나 외부 A2A 없음</td>
+<td>⚪ 미래 과제</td>
+</tr>
+</tbody></table>
+<p><strong>결론(②)</strong>: AI 비서는 &quot;개인 단일 소유자&quot; 구조라 pickle.com의 <em>네트워크·결제·전화</em>는 범위가 다르다. 실질적으로 따라잡을 가치는 <strong>① 실계정 연결(Gmail/Calendar)</strong>, <strong>② 금액·항목 변경 시 재승인</strong>, <strong>③ 실사이트 브라우저 E2E</strong>, <strong>④ 접근 기간 정책</strong> 네 가지다.</p>
+<hr>
+<h2>4. 우선순위 정리 (제안)</h2>
+<blockquote>
+<p>진행: 2026-12-22 — 1번(행동 계층 3종: 감정 상태·말투·정직성 정책·상담사 역할) + 자율성 모드·자기 지향·같은 오류 2회 중단·발신 중복 방지·예산 예약(F-6·F-7·F-8) + MCP 신뢰 등급(F-3)·SSRF DNS 고정(F-2) 완료. 테스트 93/93, typecheck 0.
+상세: <code>apps/gateway/src/emotion.ts</code>·<code>persona.ts</code>·<code>care.ts</code>, <code>routes/emotion.ts</code>, <code>test/behavior.test.ts</code>(10개).</p>
+</blockquote>
+<ol>
+<li>✅ <strong>행동 계층 3종 이식</strong>: 감정 상태 모듈 + 말투·정직성 프롬프트 정책 + 상담사 역할(위기 프로토콜 포함). → &quot;피클처럼 말하고 판단&quot;하게 만드는 최소 골격.</li>
+<li>🔴 <strong>실계정 연결 1개</strong>: Gmail 또는 Calendar OAuth 실연동 → 능동 브리핑·회의준비가 실데이터로 동작(현재 미연결이 최대 공백).</li>
+<li>🟡 <strong>승인 정책 보강</strong>: &quot;금액·항목 변경 시 재승인&quot;, &quot;같은 오류 2회 시 중단&quot; 명문화(이미 부분 있음).</li>
+<li>🟡 <strong>실사이트 브라우저 E2E</strong>: 식당 예약·폼 제출 등 1~2개 실사이트 시나리오로 대행 품질 검증.</li>
+<li>⚪ (보류) 전화 대행·카드 결제·외부 A2A: 정책·결제 레일·통신사 제약 때문에 범위 밖으로 두고, 필요 시 인터페이스만.</li>
+<li>✅ <strong>자율성 모드·자기 지향</strong>: 모드 판별(<code>autonomy.ts</code>)과 self-director 절차(<code>self-drive.ts</code>, <code>self_drive</code> 도구) 이식 완료.</li>
+</ol>
+<hr>
+<h2>참고 자료 (출처·시점)</h2>
+<ul>
+<li><a href="https://pickle.com/en">pickle.com/en</a> — 공식 랜딩 (2026-12)</li>
+<li><a href="https://pickle.com/help">pickle.com/help</a> — Help 센터 (채팅·작업·연결·결제·친구·보안·계정·크레딧·3D World)</li>
+<li><a href="https://pickle.com/privacy">pickle.com/privacy</a> · <a href="https://pickle.com/privacy/encryption">encryption</a> · <a href="https://pickle.com/privacy/isolation">isolation</a> · <a href="https://pickle.com/privacy/control">control</a> — 4원칙 상세</li>
+<li><a href="https://pickle.com/help/tasks/confirm-before-payment">help/tasks/confirm-before-payment</a> — 결제 전 확인·차액 재질문</li>
+<li><a href="https://pickle.com/help/tasks/delegate">help/tasks/delegate</a> · <a href="https://pickle.com/help/tasks/check-and-cancel">check-and-cancel</a></li>
+<li><a href="https://pickle.com/help/privacy/activity">help/privacy/activity</a> — 접근 로그(Access Log) 무결성 검증</li>
+<li><a href="https://pickle.com/help/credits/usage-credits">help/credits/usage-credits</a> — 주간 사용량 한도</li>
+<li><a href="https://www.pickle.com/how-we-make-critter-act-in-real-time">pickle.com/how-we-make-critter-act-in-real-time</a> — 실시간 행동(2026-07-18)</li>
+<li><a href="https://www.ycombinator.com/companies/pickle-2">ycombinator.com/companies/pickle-2</a> — 창업자·아시아 A2A 전략</li>
+<li><a href="https://www.koreaherald.com/article/10958329">koreaherald.com/article/10958329</a> — 한국 사용자 70만 (2026-12-03)</li>
+<li><a href="https://play.google.com/store/apps/details?id=com.pickle.client">play.google.com/store/apps/details?id=com.pickle.client</a> — 4.9★ 500K+</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

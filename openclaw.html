@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpenClaw 엔진 연동 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>OpenClaw 엔진 연동</h1>
+<p>목표: AI 비서 UI·업무·승인·기록은 유지하고, 실행 엔진만 OpenClaw Gateway로 위임해 병행 운용한다(교체 아님).</p>
+<h2>현재 상태 — 동작함</h2>
+<ul>
+<li>OpenClaw <code>2026.12.17</code>, <code>@openclaw/gateway-client</code>·<code>@openclaw/gateway-protocol</code> 동일 버전 고정.<ul>
+<li>Node 요구 <code>&gt;=24.16.0 &lt;25 || &gt;=26.1.0</code> → Node 26.14.0 충족(보안 패치 권장 26.15.1+, 경고만 뜸).</li>
+</ul>
+</li>
+<li>전용 상태 디렉터리 <code>apps/gateway/.local/openclaw</code>(gitignored <code>.local/</code>)에 정식 온보딩:
+<code>openclaw onboard --non-interactive --accept-risk --mode local --flow quickstart --auth-choice openrouter-api-key --skip-channels --skip-daemon --skip-hooks --skip-search --skip-skills --skip-bootstrap --agent-name biseo --gateway-auth token --gateway-port 18799</code><ul>
+<li>로컬 토큰은 <code>.local/openclaw/gateway.token</code>(gitignored).</li>
+<li>모델: <code>openrouter/deepseek/deepseek-v4.1-flash-1214</code>.</li>
+</ul>
+</li>
+<li>게이트웨이 기동: <code>OPENCLAW_STATE_DIR=&lt;...&gt;/.local/openclaw OPENCLAW_SKIP_CHANNELS=1 OPENCLAW_NO_RESPAWN=1 OPENCLAW_DISABLE_BONJOUR=1 OPENCLAW_EXEC_SHELL_SNAPSHOT=0 openclaw gateway --port 18799 --bind loopback --auth token --token &lt;token&gt;</code><ul>
+<li>콜드 스타트 ~40s, 이후 준비.</li>
+</ul>
+</li>
+<li>AI 비서 어댑터 <code>src/openclaw.ts</code>:<ul>
+<li><code>@openclaw/gateway-client</code> <code>GatewayClient</code>(프로토콜 v4 고정)로 WS 연결·토큰 인증.</li>
+<li>자격증명은 AI 비서 암호화 저장소(<code>secrets.openclaw_token</code>)에 보관하고, 게이트웨이 기동 시 환경변수 <code>OPENCLAW_GATEWAY_TOKEN</code>으로만 전달한다(명령줄 인자·<code>openclaw.json</code>·<code>gateway.token</code> 파일에 평문 토큰을 두지 않음). 기존 파일은 첫 기동 시 자동으로 금고로 이전 후 삭제.</li>
+<li>OpenClaw 도구 정책은 승인 브리지가 붙기 전까지 <code>tools.profile: &quot;minimal&quot;</code>, <code>tools.deny: [&quot;gateway&quot;]</code>로 제한한다(채팅만, 호스트 exec/파일 쓰기 금지).</li>
+<li><code>agent</code> RPC(<code>agentId</code>, <code>sessionKey: agent:&lt;agentId&gt;:biseo-&lt;threadId&gt;</code>, <code>idempotencyKey</code>, <code>deliver:false</code>, <code>expectFinal:true</code>)로 턴 실행.</li>
+<li>응답 텍스트는 <code>result.meta.terminalReply.text ?? finalAssistantVisibleText ?? finalAssistantRawText</code>.</li>
+<li><code>startOpenclawRun</code>이 AG-UI 이벤트(textStart/Content/End, final_text, runFinished)를 방출하고 assistant 메시지를 <code>engine=&#39;openclaw&#39;</code>로 저장.</li>
+</ul>
+</li>
+<li>설정: <code>BISEO_ENGINE=openclaw</code> + <code>BISEO_OPENCLAW_PORT</code>(기본 18799), <code>BISEO_OPENCLAW_STATE_DIR</code>(기본 <code>apps/gateway/.local/openclaw</code>), <code>BISEO_OPENCLAW_TOKEN</code> 또는 <code>BISEO_OPENCLAW_TOKEN_FILE</code>(기본 <code>&lt;stateDir&gt;/gateway.token</code>), <code>BISEO_OPENCLAW_AGENT_ID</code>(기본 <code>biseo</code>), <code>BISEO_OPENCLAW_TIMEOUT_MS</code>(기본 180000), <code>BISEO_OPENCLAW_AUTOSTART</code>(기본 1, <code>BISEO_OPENCLAW_URL</code> 명시 시 0).</li>
+<li><strong>게이트웨이 자동 기동</strong>: <code>BISEO_ENGINE=openclaw</code>이면 AI 비서가 시작할 때 자식 프로세스로 게이트웨이를 띄운다. 별도 데몬 등록 없음.<ul>
+<li><code>src/openclaw-child.mjs</code> watchdog 래퍼가 부모(AI 비서) 생존을 2초마다 확인하고, 부모가 사라지면 게이트웨이 프로세스 트리를 정리한다.</li>
+<li>AI 비서 종료(SIGINT/SIGTERM) 시 <code>gateway.stop.request</code>로 정상 정지를 요청한 뒤 트리를 내린다.</li>
+<li>이미 18799에 정상 게이트웨이가 있으면 새로 띄우지 않고 재사용한다.</li>
+</ul>
+</li>
+<li><code>chooseEngine</code>: <code>openclaw</code> 설정 시 <code>health</code> 확인 후 엔진 선택, 실패 시 503 <code>openclaw_unavailable</code>.</li>
+<li><code>/api/health</code>와 <code>/api/admin/status</code>의 <code>engine.openclaw</code>에 연결 상태 노출.</li>
+<li>검증: 임시 데이터 사본·포트 4392·<code>BISEO_ENGINE=openclaw</code>(URL·토큰 환경변수 없이 자동 기동)에서 질문 → 20.2초 만에 <code>completed</code>, 답변 &quot;대한민국의 수도는 서울이야.&quot;, assistant 메시지 <code>engine=openclaw</code> 저장 확인. AI 비서 프로세스만 강제 종료했을 때 watchdog이 7초 안에 게이트웨이 포트를 정리하는 것도 확인. 테스트 <strong>99/99</strong>, typecheck 0.</li>
+</ul>
+<h2>남은 일</h2>
+<ol>
+<li><strong><del>스트리밍</del></strong> ✅ 완료(0.6.35): <code>chat.send</code> 이벤트를 구독해 토큰 델타를 AG-UI <code>TEXT_MESSAGE_CONTENT</code>로 실시간 스트리밍.</li>
+<li><strong><del>승인/도구 연동</del></strong> ✅ 완료(0.6.36): <code>exec.approval.requested</code> → AI 비서 승인 카드 → <code>exec.approval.resolve</code> 브리지. <code>group:runtime</code>(exec/process)만 추가 허용, <code>exec.mode=ask</code>로 모든 호스트 명령이 승인 카드를 거친다. <code>plugin.approval</code>·<code>system-agent</code> 승인 이벤트는 아직 미연동.</li>
+<li><strong><del>세션 연속성</del></strong> ✅ 완료(0.6.37): thread별 고정 sessionKey로 턴 간 대화를 유지한다(2턴 이름 기억 검증). 스레드 삭제 시 <code>sessions.delete</code>(deleteTranscript)로 OpenClaw 세션 이력도 정리하고, 방금 끝난 턴 잠금(<code>still active</code>)·동시 변경(<code>changed before deletion</code>)은 최대 3회 재시도한다. 스레드 삭제 → 세션 행 제거, 삭제 후 질문에서 이름을 기억하지 못하는 것까지 확인.</li>
+<li><strong><del>잔여 보안 검토(자격증명)</del></strong> ✅ 완료(0.6.37): OpenRouter 키를 게이트웨이 env(<code>OPENROUTER_API_KEY</code>)로만 전달하고 OpenClaw <code>auth_profile_store</code>에서 삭제·VACUUM했다. 재기동 후 대화가 동작하며 sqlite에 키가 다시 기록되지 않는다. 남은 것: 게이트웨이가 만드는 <code>.local/openclaw/tmp/agent-cli/openclaw.cmd</code>에 게이트웨이 토큰이 들어간다(폴더 ACL 사용자·SYSTEM 전용, 임시 파일).</li>
+<li><strong>미연동 승인 종류</strong>: <code>plugin.approval.requested</code>·<code>openclaw.approval.requested</code>(system-agent)는 아직 AI 비서 승인 카드로 브리지하지 않는다. kind-agnostic <code>approval.resolve</code>로 확장 가능.</li>
+</ol>
+<h2>주의</h2>
+<ul>
+<li><code>provider/model overrides are not authorized for this caller</code> → 토큰 스코프상 모델 재정의 불가. 게이트웨이 기본 모델만 사용.</li>
+<li><code>--local</code>(임베디드 CLI)은 게이트웨이가 상태를 소유하면 실행 불가(배타적 오프라인 소유권 요구) → 게이트웨이 실행 중에는 항상 Gateway 경유.</li>
+<li>gateway를 Windows에서 강제 종료하면 <code>gateway.state.lock</code>·agent DB 임대가 남아 다음 기동에서 <code>Agent main resume deferred</code>로 <code>agent</code>가 hang할 수 있다 → 전용 상태 디렉터리에서 <code>onboard</code>로 초기화하거나 정상 종료를 사용.</li>
+<li>게이트웨이 CLI <code>agent</code> 호출 시 <code>agentId</code>를 빼면 기본 에이전트(main)를 찾아 무응답 → 반드시 온보딩한 <code>agentId</code>를 전달.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

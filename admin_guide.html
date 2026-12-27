@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>관리자 매뉴얼 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>관리자 매뉴얼</h1>
+<h2>관리자 화면</h2>
+<p><code>관리자</code> 메뉴(role=admin만 표시)에서:</p>
+<ul>
+<li><strong>시스템</strong>: CPU 코어/로드, 여유 메모리, 게이트웨이 RSS, 업타임, Node 버전.</li>
+<li><strong>엔진</strong>: LLM 모드(openrouter/builtin/mock/unconfigured), Nod 연결 상태, 사용 가능한 도구 수.</li>
+<li><strong>데이터</strong>: 대화·메시지·작업·기억 개수.</li>
+<li><strong>사용자</strong>: 목록, 이번 달 사용액, 월 한도 수정, 활성/비활성 전환, 새 사용자 추가(아이디/이름/임시 비밀번호 3자+/예산).</li>
+<li><strong>모델별 사용량</strong>(전체 사용자 합계).</li>
+</ul>
+<blockquote>
+<p>관리자 화면은 다른 사용자의 <strong>대화 본문과 기억 내용을 표시하지 않습니다.</strong> 개인 대화 열람은 설계상 차단되어 있으며, DB 파일에 대한 호스트 접근만 가능합니다.</p>
+</blockquote>
+<h2>사용자·권한</h2>
+<table>
+<thead>
+<tr>
+<th>역할</th>
+<th>권한</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>admin</td>
+<td>사용자 관리, 예산 설정, 엔진·시스템 상태, 감사 로그, Nod 상호작용 전달</td>
+</tr>
+<tr>
+<td>user</td>
+<td>자신의 대화·기억·스킬·예약·결과물만</td>
+</tr>
+</tbody></table>
+<ul>
+<li>사용자 비활성화 시 해당 사용자의 모든 세션이 즉시 삭제됩니다.</li>
+<li>비밀번호 정책: 3자 이상(로컬 개발 편의를 위해 완화), scrypt 저장. 관리자 화면의 사용자 편집 API(<code>PATCH /api/admin/users/:id</code>에 <code>username</code>, <code>password</code>, <code>displayName</code>)로 아이디·비밀번호를 변경할 수 있고, 다른 사용자의 비밀번호를 바꾸면 그 사용자의 세션은 삭제됩니다. 다른 사용자 비밀번호 변경 UI는 아직 없습니다(API만 존재).</li>
+<li><strong>현재 로컬 개발 계정: 아이디 <code>123</code> / 비밀번호 <code>123</code> (관리자).</strong> 로컬(127.0.0.1) 전용이며, 외부 노출·직원 배포 전에 반드시 강한 비밀번호로 변경하세요.</li>
+</ul>
+<h2>운영</h2>
+<pre><code class="language-powershell">scripts\setup.ps1              # 최초 설치 (웹 빌드 포함)
+scripts\doctor.ps1             # 환경 진단 (Node/Python/Git/디스크/포트/키/Docker/Nod)
+scripts\start.ps1 -Engine auto  # 시작 (auto|nod|builtin|mock)
+scripts\status.ps1              # 상태·헬스
+scripts\restart.ps1 -Engine auto
+scripts\stop.ps1
+scripts\backup.ps1              # 게이트웨이 잠시 중지 → data 백업 zip → 재시작
+scripts\restore.ps1 -File data\backups\biseo-backup-&lt;ts&gt;.zip
+scripts\update.ps1              # git pull → install → typecheck → test → web build → restart (실패 시 재시작 안 함)
+</code></pre>
+<ul>
+<li>PowerShell 스크립트 출력을 다른 명령으로 파이프하지 마세요(백그라운드 자식이 파이프를 잡아 셸이 끝나지 않을 수 있음).</li>
+<li>로그: <code>data/gateway.log</code>, <code>data/gateway.err.log</code>.</li>
+</ul>
+<h2>설정과 비밀값</h2>
+<ul>
+<li>LLM 키: 관리자 화면 <strong>설정 → OpenRouter API 키</strong> 입력란(암호화 저장, <code>secrets</code> 테이블), 또는 <code>OPENROUTER_API_KEY</code> 환경변수. 기존 <code>config/openrouter.key</code> 파일은 첫 기동 시 암호화 저장소로 자동 이전되고 삭제됩니다. 키는 서버 프로세스만 읽으며 응답·로그·작업 공간에 노출되지 않습니다. 암호화 마스터 키는 Windows DPAPI(현재 사용자)로 보호된 <code>data/vault.key.dpapi</code>에 있고(구형 평문 <code>data/vault.key</code>는 자동 이전), <strong>이 파일과 <code>data/biseo.db</code>를 함께 백업</strong>하세요. 다른 PC·다른 사용자 계정에서는 복호화되지 않습니다.</li>
+<li>Nod 연결: <code>NOD_URL</code>(기본 <a href="http://127.0.0.1:4310">http://127.0.0.1:4310</a>), <code>NOD_AUTH_TOKEN</code> 또는 <code>NOD_ACCESS_KEY</code>(또는 <code>NOD_DATA_ROOT</code>의 <code>access-key</code> 파일).</li>
+<li>텔레그램 발송 도구는 <code>BISEO_TELEGRAM_BOT_TOKEN</code>과 <code>BISEO_TELEGRAM_CHAT_ID</code>가 모두 있을 때만 노출됩니다(사용 승인 필수).</li>
+<li>비밀 값은 <code>.env</code>(git-ignored) 또는 프로세스 환경변수로만 설정하세요. <code>data/</code>에는 DB와 작업 공간이 들어 있으므로 백업과 접근 권한을 관리하세요.</li>
+</ul>
+<h2>Nod 엔진 운영 (선택)</h2>
+<ol>
+<li>Docker Desktop(WSL2)과 BIOS 가상화 활성화 필요. 이 PC는 현재 <code>VirtualizationFirmwareEnabled=False</code>로 불가.</li>
+<li>PostgreSQL은 <code>upstream/nod</code>의 compose 또는 외부 DB 사용.</li>
+<li><code>upstream/nod</code>에서: <code>NOD_AUTH_TOKEN=&lt;임의 토큰&gt;</code>(권장) 또는 access key 쿠키, <code>DATABASE_URL</code>, <code>NOD_VAULT_KEY</code> 설정 후 서버 기동.</li>
+<li>게이트웨이 재시작 with <code>NOD_AUTH_TOKEN</code> + <code>-Engine auto</code>. <code>/api/health</code>에서 <code>nod=true</code>, <code>llmReady=true</code>면 이후 작업이 Nod로 위임됩니다.</li>
+<li>Nod는 단일 소유자 모델이므로 직원 다중 사용자 배포 시 사용자별 Nod 런타임 분리가 필요합니다.</li>
+</ol>
+<h2>감사와 사고 대응</h2>
+<ul>
+<li>감사 로그(<code>audit</code> 테이블, <code>/api/admin/audit</code>): 로그인 실패, 사용자 생성/변경, 승인 결정, 실행 취소, 스레드 삭제 등.</li>
+<li>의심 활동 시: 해당 사용자 비활성화 → 세션 삭제 → <code>doctor.ps1</code>/로그 확인 → <code>backup.ps1</code>으로 증거 보존.</li>
+<li>서버 재시작 시 진행 중이던 작업은 <code>interrupted</code>로 표시되며 자동 재실행되지 않습니다(외부 부작용 중복 방지).</li>
+</ul>
+<h2>직원 배포 전 체크리스트</h2>
+<ol>
+<li>다중 사용자 격리 테스트(대화·기억·파일) 통과 확인, 미통과 시 공개 금지.</li>
+<li>관리자 초기 비밀번호 변경, HTTPS 리버스 프록시 뒤로 배치(<code>BISEO_HOST=127.0.0.1</code> 유지).</li>
+<li><code>config/</code>·<code>.env</code>·<code>data/</code>가 Git에 없는지 확인.</li>
+<li>월 예산 한도 설정, 실사용량 확인.</li>
+<li>필요 시 PostgreSQL 이관 및 백업 정책 수립.</li>
+</ol>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

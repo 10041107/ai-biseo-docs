@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>V5 Phase 4/5 — 하이브리드 검색과 개인 문맥 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>V5 Phase 4/5 — 하이브리드 검색과 개인 문맥</h1>
+<h2>구성</h2>
+<ul>
+<li><code>apps/gateway/src/embeddings.ts</code> — 임베딩 Provider(<code>local-hash-v1</code> 384차원, 외부 전송 없음 / OpenRouter 모델 목록·실호출). 모델별 차원·가격 정보.</li>
+<li><code>apps/gateway/src/hybrid-search.ts</code> — 증분 인덱싱, 사용자 범위 벡터 KNN, 키워드·FTS5 결합 재정렬, 필터, 모호성 확인.</li>
+<li><code>apps/gateway/src/context-resolver.ts</code> — 상대 날짜·참조 표현·호칭·프로젝트 별칭·선호 기억 해석, Runtime 시스템 프롬프트 주입.</li>
+<li><code>docs/korean-search-dataset.json</code> — 한국어 검색 평가 데이터셋(14 케이스).</li>
+</ul>
+<h2>검색 점수</h2>
+<ul>
+<li>키워드(한국어 조사 제거 부분 일치) + FTS5(기억) + 의미 벡터 유사도(1 - L2²/2).</li>
+<li>최근 업무 가중치(경과일 1/(1+age/30)), 사용자 확인·수정 가중치, 인물·조직 부스트, 출처 신뢰도 배수.</li>
+<li>날짜(<code>since</code>·<code>until</code>)·프로젝트·유형 필터는 후보 단계에서 적용한다.</li>
+</ul>
+<h2>격리</h2>
+<ul>
+<li>후보 생성은 전부 <code>WHERE user_id=?</code>로 사용자 소유 행만 조회한다.</li>
+<li>sqlite-vec 테이블은 <code>vec0(embedding float[N], user_id text, kind text)</code>이며 <code>WHERE embedding MATCH ? AND k=? AND user_id=?</code>로 KNN 전에 사용자 메타데이터를 필터한다. 검색 후 타 사용자 결과를 제거하는 방식이 아니다.</li>
+<li>인덱스 레코드도 <code>embedding_records.user_id</code>로 관리하고 삭제 시 같은 사용자 범위에서만 제거한다.</li>
+</ul>
+<h2>인덱싱 대상과 증분</h2>
+<ul>
+<li>대화 기록, 사용자 기억, 업무 스킬, 생성 문서(결과물), 프로젝트 정보, 연락처 허용 메타데이터(이메일·전화 제외), 허용된 업무 기록.</li>
+<li>외부 서비스 데이터는 전체 복제하지 않고, 현재 연결(<code>isConnected</code>)된 소스의 수집된 활동 기록만 후보에 포함한다.</li>
+<li><code>content_hash</code> 비교로 변경분만 임베딩하며 <code>embedding_records</code>가 원본 종류·ID와 파생 벡터를 연결한다. 원본 삭제·연결 해제 시 인덱스와 벡터를 제거한다.</li>
+<li>모델별로 <code>vec_&lt;model&gt;</code> 테이블을 분리해 차원이 다른 벡터를 섞지 않는다.</li>
+</ul>
+<h2>외부 전송 정책</h2>
+<ul>
+<li>기본은 로컬 해시 임베딩이며 외부 전송이 없다.</li>
+<li>OpenRouter 임베딩은 <code>PUT /api/search/policy</code>에 <code>{provider:&#39;openrouter&#39;, confirmExternal:true}</code> 동의 후에만 사용한다. 외부로 보내는 텍스트는 위 인덱싱 대상의 잘라낸 본문이며 API 키·토큰·연락처 이메일/전화는 포함하지 않는다.</li>
+</ul>
+<h2>API</h2>
+<ul>
+<li><code>GET /api/search?q=&amp;since=&amp;until=&amp;project=&amp;kinds=&amp;limit=</code> — 기존 응답 필드 유지 + <code>hits</code>, <code>ambiguous</code>, <code>clarify</code>, <code>vectorUsed</code>, <code>tookMs</code>.</li>
+<li><code>GET /api/search/status</code>, <code>PUT /api/search/policy</code>, <code>POST /api/search/reindex</code>, <code>GET /api/context/resolve?q=</code>.</li>
+</ul>
+<h2>한계</h2>
+<ul>
+<li>로컬 해시 임베딩은 의미 모델이 아니라 문자 n-gram 해시 기반 유사도다. 진정한 의미 검색은 외부 모델 동의·비용이 필요하다.</li>
+<li>인덱싱 대상은 종류별 최근 N건 창(window)이며 창 밖으로 밀려난 항목은 인덱스에서 제거된다(증분 비용을 유지하기 위한 제한).</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

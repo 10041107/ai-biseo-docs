@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Known issues · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link active" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Known issues</h1>
+<h2>차단 (외부 조건)</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>문제</th>
+<th>원인</th>
+<th>해소 방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>K1</td>
+<td>OpenRouter API 키가 없는 환경에서는 실제 LLM 동작 불가</td>
+<td>키 미설정</td>
+<td>관리자 로그인 → <strong>설정 → OpenRouter API 키</strong>에 입력(암호화 저장, 즉시 실제 모델 모드 전환) 또는 <code>config/openrouter.key</code>/환경변수. 그 전까지는 <code>mock</code> 모드(UI 배너 표시)로 동작</td>
+</tr>
+<tr>
+<td>K2</td>
+<td>Nod 턴 실행 불가 (<code>/api/messages</code> 503)</td>
+<td>Nod에 모델 Provider 미설정(<code>llmReady=false</code>) + Docker 샌드박스 없음. Nod 연결 정보(URL·토큰/접근 키)는 <strong>연결 → Nod 실행 엔진 연결</strong>에서 입력 가능하며 실제 Nod 연결 성공 확인됨</td>
+<td>Nod에서 모델 Provider 설정(LLM 키) + Docker Desktop(WSL2) 또는 Linux 호스트</td>
+</tr>
+<tr>
+<td>K3</td>
+<td>Docker/WSL2 기반 샌드박스 도입 불가</td>
+<td>이 PC는 VBS/HVCI 실행 중(VBS=2) · 하이퍼바이저 검색됨 → 가상화는 이미 켜져 있음. 다만 WSL·VirtualMachinePlatform 기능이 꺼져 있고(InstallState=2) 현재 셸 비관리자라 활성화에 관리자 권한 + 재부팅이 필요</td>
+<td>관리자 PowerShell에서 <code>dism /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all</code> 및 <code>VirtualMachinePlatform</code> 활성화 → 재부팅 → Docker Desktop 설치</td>
+</tr>
+<tr>
+<td>K4</td>
+<td>OpenFuse 앱 자체 실행 불가</td>
+<td><code>CPK_INTELLIGENCE_API_KEY</code>(CopilotKit 계정) 필수</td>
+<td>AI 비서 게이트웨이가 대화 스레드 저장·재생·보관·검색을 자체 구현해 대체함</td>
+</tr>
+<tr>
+<td>K5</td>
+<td>실 과금/예산 차단 동작 미검증</td>
+<td>실 LLM 호출 불가</td>
+<td>키 등록 후 확인</td>
+</tr>
+<tr>
+<td>K6</td>
+<td>터미널 도구의 OpenClaw exec 백엔드가 항상 거부됨(<code>Tool not available: exec</code>)</td>
+<td>OpenClaw Gateway <code>/tools/invoke</code> 기본 deny 목록에 exec 포함. <code>tools.alsoAllow: group:runtime</code>으로는 에이전트 도구만 열리고 HTTP 표면은 열리지 않음</td>
+<td>현재는 local 셸로 자동 폴백. OpenClaw 경로를 쓰려면 <code>openclaw.ts applyToolPolicy()</code>에서 <code>gateway.tools.allow: [&#39;exec&#39;]</code>를 유지하거나 승인 브리지(agent turn) 경로로 호출해야 함</td>
+</tr>
+</tbody></table>
+<h2>미구현 기능</h2>
+<ul>
+<li>작업 일시정지/재개(T23), 브라우저 자동 조작(클릭·폼·로그인) 및 세션/인수(T10 일부·T36), 이메일/캘린더/드라이브 OAuth 연동, Vault(비밀 저장·자동 입력), MCP 도구 등록 UI, 선제 제안(외부 데이터 감시), 목표/프로젝트 관리 화면, 목표 대비 진행률(가짜 퍼센트 미표시 원칙).</li>
+<li>스킬 사용 통계 자동 기록(<code>recordSkillUse</code> API만 존재, 실행 루프와 미연결).</li>
+<li>서버 재시작 후 실행 중이던 run의 자동 이어하기(현재 <code>interrupted</code>로 표시; 승인 대기 run은 재개 가능).</li>
+<li>초기 비밀번호 강제 변경, 사용자 삭제 및 데이터 정리 API. (관리자 API로 아이디/비밀번호 변경은 가능하나 UI 버튼은 미구현)</li>
+<li>스키마 버전 테이블/마이그레이션 도구(현재 멱등 DDL만).</li>
+</ul>
+<h2>알려진 결함·한계</h2>
+<ul>
+<li>매크로/대화당 컨텍스트: 최근 24개 메시지, 기억 8개, 스킬 3개로 고정(토큰 예산 기반 압축 없음).</li>
+<li>비용 계산은 OpenRouter 목록 단가를 쓰며 캐시 할인·시간대별 가격 변동을 반영하지 않음.</li>
+<li>Nod 어댑터는 Nod의 단일 소유자 스레드 모델에 맞춰 <code>nod_thread_id</code> 매핑만 하므로, 게이트웨이 다중 사용자를 Nod로 태우려면 사용자별 Nod 런타임 분리가 필요.</li>
+<li><code>web_search</code>는 DuckDuckGo HTML 엔드포인트(비공식)라 차단/변경 시 실패할 수 있음(실패 시 오류 메시지 반환).</li>
+<li>PDF 한글 출력은 Windows <code>C:/Windows/Fonts/malgun.ttf</code>에 의존(다른 OS에서는 Helvetica로 폴백되어 한글이 깨질 수 있음).</li>
+<li>테스트 커버리지: 게이트웨이 자동 테스트 112개는 통과하나, 성능/부하/장시간 복구·실격리(BrowserContext/Git worktree) 검증은 없음.</li>
+<li>백그라운드 오케스트레이터(0.6.28): 동시 슬롯 계산(<code>activeLocalTaskCount</code>)에 <code>WAITING_APPROVAL</code>·<code>WAITING_INPUT</code> 도 포함돼, 승인 대기 작업이 슬롯을 점유할 수 있음(승인 대기 작업은 슬롯 비점유로 바꿔야 함). 서버 재시작 후 체크포인트 자동 재개는 아직 없고 <code>recoverRuns</code> 의 interrupted 처리와 <code>resumeTask</code> 수동 재개만 있음. 같은 thread 의 작업·run 컨텍스트는 아직 공유되며, 도구 호출·임시 파일·브라우저 상태의 작업별 격리는 미구현.</li>
+<li>터미널 도구 <code>hermes</code> 백엔드는 LLM 원샷을 거치므로 출력이 가공되고 토큰이 과금됨(자동 순서에서 제외, 명시 선택용).</li>
+</ul>
+<h2>업스트림 관련</h2>
+<ul>
+<li>Nod 테스트 스위트는 Docker/브라우저 컨테이너 의존으로 이 환경에서 완주하지 못함(536 통과 / 36 실패 관찰). Node 24.15.0은 Nod 요구 24.21.0 미달(경고).</li>
+<li>OpenFuse 테스트 1건 실패는 Windows symlink 권한 문제(환경).</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

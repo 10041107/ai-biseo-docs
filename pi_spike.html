@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pi Agent Core 비교 스파이크 (2026-12-19) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Pi Agent Core 비교 스파이크 (2026-12-19)</h1>
+<p>대상: <code>@earendil-works/pi-agent-core@1.10.0</code> (+ <code>@earendil-works/pi-ai@1.10.0</code>, <code>@earendil-works/pi-schema@1.10.0</code>)
+설치 위치: <code>.local/pi-spike</code> (실험용, git 제외 — 제품 의존성 아님). 의존성 86개, 설치는 오프라인 캐시에서 14초.</p>
+<h2>실행 시나리오</h2>
+<p>기존 AI 비서 Runtime 비교용 최소 시나리오와 동일하게 “도구 1회 호출 → 최종 답변”을 faux 모델(키 필요 없음)로 실행:</p>
+<ul>
+<li>도구: <code>echo(text: string)</code> → <code>echo:&lt;text&gt;</code> 반환</li>
+<li>스크립트 응답: ① thinking + <code>echo({text:&quot;안녕&quot;})</code> toolUse → ② 최종 텍스트 “도구 결과(echo:안녕)를 확인했습니다.”</li>
+<li><code>Agent({ initialState: { systemPrompt, model, tools }, streamFn: models.streamSimple.bind(models) })</code> + <code>agent.subscribe()</code></li>
+</ul>
+<h2>실측 결과 (스크립트 출력 그대로)</h2>
+<pre><code>agentCoreVersion: 1.10.0
+modelCalls: 2            (toolUse 1회 + 최종 답변 1회)
+toolCalls: 1
+toolArgs: { &quot;text&quot;: &quot;안녕&quot; }
+elapsedMs: 9             (faux 스트리밍 포함, 로컬)
+eventCount: 26
+events: agent_start, turn_start, message_start, message_end, message_start,
+        message_update:thinking_{start,delta,end},
+        message_update:toolcall_{start,delta,end}, message_end,
+        tool_execution_start, tool_execution_end, message_start, message_end, …
+messageRoles: system, user, assistant, toolResult, assistant
+lastText: 도구 결과(echo:안녕)를 확인했습니다.
+rssMb: 57
+</code></pre>
+<h2>관찰</h2>
+<ul>
+<li><strong>장점</strong>: 타입 있는 <code>Agent</code> 클래스, 풍부한 이벤트(<code>message_update</code>, <code>tool_execution_*</code>), 도구 스키마 검증(<code>pi-schema</code>), <code>steer()</code>/<code>followUp()</code>/<code>abort()</code>, <code>beforeToolCall</code>/<code>afterToolCall</code> 훅, <code>maxRetryDelayMs</code>, 병렬/순차 도구 실행 모드, OpenRouter를 포함한 다수 프로바이더(<code>pi-ai/dist/providers/openrouter</code>).</li>
+<li><strong>비용/주의</strong>: <code>pi-ai</code>가 모델 통신 계층 전체를 가져가므로 현재 <code>llm.ts</code>(OpenRouter 직접 호출, 라우팅·비용 한도·usage 기록)와 중복된다. AI 비서의 승인 <code>awaiting_approval</code> 일시정지·연결 <code>awaiting_connection</code> 재개·AG-UI 이벤트 어댑터·반복 방지·문맥 압축·모의 LLM 트리거를 Pi 위에서 다시 구현하거나 <code>streamFn</code>/<code>beforeToolCall</code>로 흉내 내야 한다. 의존성 86개 추가.</li>
+<li><strong>판단</strong>: 지금은 기존 Runtime 유지가 유리(기능·테스트 52개·승인/연결 흐름 모두 동작). Pi는 “실 LLM(OpenRouter 키) 연결 후 동일 작업 비교(호출 수·토큰·비용·취소·steer 지연)”가 가능해질 때 Agent Loop 교체 후보로 재검토한다. 이번 턴에는 교체하지 않음.</li>
+</ul>
+<h2>재현</h2>
+<pre><code class="language-bash">cd ~/ai-biseo/.local/pi-spike &amp;&amp; node spike.mjs
+</code></pre>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

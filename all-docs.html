@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>전체 문서 목록 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link active" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>전체 문서 목록</h1><p class="muted">저장소 <code>docs/</code>의 모든 문서를 정적 HTML로 옮겼습니다. (42개)</p>
+  <table><thead><tr><th>문서</th><th>파일</th><th>요약</th></tr></thead><tbody><tr><td><a href="admin_guide.html">관리자 매뉴얼</a></td><td><code>admin_guide.html</code></td><td>관리자 메뉴(role=admin만 표시)에서: 시스템 : CPU 코어/로드, 여유 메모리, 게이트웨이 RSS, 업타임, Node 버전. 엔진 : LLM 모드(op</td></tr>
+<tr><td><a href="feature_gaps.html">기능 격차 (FEATURE_GAPS)</a></td><td><code>feature_gaps.html</code></td><td>기준: 2026 12 23, 기본 도구 24종(조건부 1 포함), 게이트웨이 자동 테스트 112/112. 아래 표의 세부 수치는 과거 기준선이 남아 있을 수 있음</td></tr>
+<tr><td><a href="exe_build.html">단일 exe 빌드 (Windows)</a></td><td><code>exe_build.html</code></td><td>Node SEA(Single Executable Application)로 게이트웨이·웹 UI·MCP 앱 SDK 번들을 하나의 ai biseo.exe 에 담는다. </td></tr>
+<tr><td><a href="tool_audit_v5.html">도구 전수조사 — V5 Phase 0</a></td><td><code>tool_audit_v5.html</code></td><td>기준 커밋: 04e980c (현재 HEAD) 조사일: 2026 12 21 원본 데이터: docs/tool audit v5.json (52개 도구 전수) 조사 방법</td></tr>
+<tr><td><a href="security_audit.html">보안 점검 (SECURITY_AUDIT)</a></td><td><code>security_audit.html</code></td><td>대상: 게이트웨이 apps/gateway/src · 방법: 소스 리뷰 + 자동 테스트 94/94 + 실모델 e2e security.mjs (9/9) 항목 구현 증</td></tr>
+<tr><td><a href="user_guide.html">사용자 매뉴얼</a></td><td><code>user_guide.html</code></td><td>1. 브라우저에서 http://127.0.0.1:4390 접속. 2. 처음 한 번 관리자 계정을 만듭니다(아이디·이름·3자 이상 비밀번호). 이후에는 로그인만 하</td></tr>
+<tr><td><a href="user_setup_required.html">사용자 설정이 필요한 항목 (V5)</a></td><td><code>user_setup_required.html</code></td><td>구현은 되어 있으나 아래 외부 조건은 사용자만 해결할 수 있다. 완료 전에는 해당 기능을 LIVE 로 표시하지 않는다. 항목 필요한 것 현재 상태 진행 방법 OS</td></tr>
+<tr><td><a href="live_verification.html">실환경 검증 기록 (LIVE_VERIFICATION)</a></td><td><code>live_verification.html</code></td><td>기준일 2026 12 21 · 게이트웨이 0.6.13 (커밋 기준 HEAD) · 모델 deepseek/deepseek v4.1 flash 1214 (OpenRou</td></tr>
+<tr><td><a href="reuse_matrix.html">오픈소스 재사용 매트릭스 (Open-Source Reuse Matrix)</a></td><td><code>reuse_matrix.html</code></td><td>기준일: 2026 12 19 (KST). 전략: 공식 패키지 설치 → 독립 서비스 연동 → 소스 모듈 이식 → Adapter 개발 → 최소 자체 개발 순서. 상태</td></tr>
+<tr><td><a href="sandbox_worker.html">원격 코드 샌드박스 워커</a></td><td><code>sandbox_worker.html</code></td><td>게이트웨이의 sandbox.ts 가 실행 Provider를 고른다: docker (로컬 데몬) → remote (격리 능력을 광고한 온라인 워커) → disabl</td></tr>
+<tr><td><a href="upstream_provenance.html">원본 출처 기록 (UPSTREAM_PROVENANCE)</a></td><td><code>upstream_provenance.html</code></td><td>이름 URL 커밋 SHA 브랜치 클론일 라이선스 nod https://github.com/n8n io/nod 0e04b9c609823b5c6092ea695623b</td></tr>
+<tr><td><a href="pickle_alignment.html">피클(Pickle) 정렬 보고서 — &quot;피클처럼 행동&quot;하려면 무엇을 더 해야 하는가</a></td><td><code>pickle_alignment.html</code></td><td>작성: 2026 12 22 (KST) 대상: ai biseo (studio3) 목적: (1) 현재까지 진행 상태 정리, (2) &quot;피클처럼 행동&quot;하기 위한 격차·작</td></tr>
+<tr><td><a href="v2_progress.html">AI 비서 2.0 진행 현황 (고도화 1차)</a></td><td><code>v2_progress.html</code></td><td>기준: 74693bb 이후 2.0 고도화 지시 반영. 2026 12 19 (KST). 원칙: 기존 구조(Gateway·SQLite·AG UI·인증·스케줄러·기억·</td></tr>
+<tr><td><a href="v3_roadmap.html">AI 비서 2.0 통합 설계 반영 로드맵 (V3)</a></td><td><code>v3_roadmap.html</code></td><td>2026 12 19 사용자 설계서(독립형 범용 AI 에이전트 통합 설계)를 저장소 작업 순서로 옮긴 것. 기준 커밋: c50fbd7 (2026 12 19, 당시 </td></tr>
+<tr><td><a href="implementation_report.html">AI 비서 구현 상세 보고서</a></td><td><code>implementation_report.html</code></td><td>작성 기준일: 2026 12 21 저장소: 10041107/ai biseo (branch main , 기준 커밋 ad01623 ) 작성 범위: 현재 저장소에 실제</td></tr>
+<tr><td><a href="internal_structure.html">AI 비서 내부 구조 상세</a></td><td><code>internal_structure.html</code></td><td>기준 커밋: 74693bb + API 키 입력란 커밋. 2026 12 19 (KST). 이 문서는 실제 소스( apps/gateway/src , apps/web/</td></tr>
+<tr><td><a href="implementation_status.html">AI 비서 V5 — 현재 구현 현황</a></td><td><code>implementation_status.html</code></td><td>기준: 2026 12 23 (KST) · 저장소 C:\Users\qwepo\studios\studio3\repos\ai biseo · branch main · H</td></tr>
+<tr><td><a href="v6_v10_master_spec.html">AI 비서 V6~V10 고도화 개발 지시서 — 통합 개정본</a></td><td><code>v6_v10_master_spec.html</code></td><td>기준일 2026 12 23 · 저장소 ai biseo main · 지침: 첨부 지시서 2종(V6~V10 고도화 지시서 + Foreground/Background </td></tr>
+<tr><td><a href="agent_evaluation.html">AI 업무 능력 평가 (AGENT_EVALUATION)</a></td><td><code>agent_evaluation.html</code></td><td>측정 환경: 동일 모델 deepseek/deepseek v4.1 flash 1214 (OpenRouter), 샌드박스 데이터, 2026 12 21(1차 n=7) </td></tr>
+<tr><td><a href="api_spec.html">API spec</a></td><td><code>api_spec.html</code></td><td>Base URL: http://127.0.0.1:4390 . 인증은 biseo_session 쿠키(HttpOnly, SameSite=Lax, 7일) 또는 Auth</td></tr>
+<tr><td><a href="architecture.html">Architecture</a></td><td><code>architecture.html</code></td><td>일반 사용자가 프롬프트 기법 없이 한국어로 지시하면, 에이전트가 의도를 추론해 도구로 실제 수행 하고, 결과를 검증·저장하며, 사용자 선호·절차를 축적합니다. N</td></tr>
+<tr><td><a href="capability_matrix.html">CAPABILITY_MATRIX — 도구 전수 검증</a></td><td><code>capability_matrix.html</code></td><td>기준: 실서버 GET /api/capabilities (게이트웨이 ad01623 , 관리자 계정, 51개 도구) · 자동 생성: scripts/capability</td></tr>
+<tr><td><a href="changelog.html">Changelog</a></td><td><code>changelog.html</code></td><td>연동 페이지를 두 개로 분리: 서비스 연동 (아이디·비밀번호 로그인으로 기능 대행) / API 연동 (가입·키 발급 안내 후 API 키 저장). 사이드바에 서비스</td></tr>
+<tr><td><a href="cost_report.html">Cost report</a></td><td><code>cost_report.html</code></td><td>OpenRouter API 키가 이 머신에 없었습니다(환경변수·Hermes 인증 저장소 모두 확인). 따라서 실제 LLM 호출은 0건이며, 모든 대화 검증은 BI</td></tr>
+<tr><td><a href="database_schema.html">Database schema</a></td><td><code>database_schema.html</code></td><td>엔진: SQLite ( node:sqlite DatabaseSync), 파일 data/biseo.db . 스키마는 apps/gateway/src/db.ts 의 C</td></tr>
+<tr><td><a href="dependencies.html">Dependencies</a></td><td><code>dependencies.html</code></td><td>패키지 용도 라이선스 비고 hono, @hono/node server HTTP API, SSE, 정적 서빙 MIT OpenFuse와 동일 계열 zod 입력 검증(</td></tr>
+<tr><td><a href="feature_matrix.html">Feature matrix</a></td><td><code>feature_matrix.html</code></td><td>범례: Nod = upstream/nod에 구현, OpenFuse = upstream/openfuse에 구현, AI 비서 = 이 프로젝트에서 구현/검증. 상태는 </td></tr>
+<tr><td><a href="integration_map.html">Integration map</a></td><td><code>integration_map.html</code></td><td>각 요구 기능이 어느 쪽에서 와서 어디에 연결되는지 정리합니다. 기능 영역 원천 연결 방식 파일 자연어 의도 해석 Nod(우선) / 내장 런타임 엔진 선택 후 단</td></tr>
+<tr><td><a href="known_issues.html">Known issues</a></td><td><code>known_issues.html</code></td><td>ID 문제 원인 해소 방법 K1 OpenRouter API 키가 없는 환경에서는 실제 LLM 동작 불가 키 미설정 관리자 로그인 → 설정 → OpenRouter </td></tr>
+<tr><td><a href="memory_spec.html">Memory spec</a></td><td><code>memory_spec.html</code></td><td>kind 저장 내용 예 profile 이름·역할·업무 환경 &quot;홍길동, 개인 사업자&quot; preference 문체·디자인·결과물 형식 &quot;보고서는 결론 먼저, 표 포함&quot;</td></tr>
+<tr><td><a href="nod_verification.html">Nod Runtime 검증 기록 (Phase 8)</a></td><td><code>nod_verification.html</code></td><td>호스트: Windows 11 Pro 10.0.26300, i5 8250U, RAM 8GB Node.js v26.14.0 (Nod 요구 Node.js 24.21+ </td></tr>
+<tr><td><a href="openclaw.html">OpenClaw 엔진 연동</a></td><td><code>openclaw.html</code></td><td>목표: AI 비서 UI·업무·승인·기록은 유지하고, 실행 엔진만 OpenClaw Gateway로 위임해 병행 운용한다(교체 아님). OpenClaw 2026.12</td></tr>
+<tr><td><a href="performance_report.html">Performance report</a></td><td><code>performance_report.html</code></td><td>측정 환경: Windows 11, i5 9400F 6코어, RAM 15.9GB, Node v24.15.0, 2026 12 19. BISEO_ENGINE=mock </td></tr>
+<tr><td><a href="pi_spike.html">Pi Agent Core 비교 스파이크 (2026-12-19)</a></td><td><code>pi_spike.html</code></td><td>대상: @earendil works/pi agent core@1.10.0 (+ @earendil works/pi ai@1.10.0 , @earendil works</td></tr>
+<tr><td><a href="progress.html">Progress</a></td><td><code>progress.html</code></td><td>마지막 갱신: 2026 12 19 (KST) · 마지막 완료 단계: Phase 7(부분)·Phase 0~4,6 핵심 경로 / 문서 정리 완료, 커밋 직전. Pha</td></tr>
+<tr><td><a href="security.html">Security policy</a></td><td><code>security.html</code></td><td>위협 대응 상태 무인증 API 접근 모든 /api/ (public 4개 제외) 세션 쿠키 필요 구현·테스트 세션 탈취/고정 HttpOnly + SameSite=L</td></tr>
+<tr><td><a href="skill_system.html">Skill system</a></td><td><code>skill_system.html</code></td><td>반복 업무의 재사용 가능한 절차 입니다. Nod의 learned skills/procedure curator 개념을 참고해 AI 비서에서 독립 구현했습니다. 필드</td></tr>
+<tr><td><a href="test_plan.html">Test plan</a></td><td><code>test_plan.html</code></td><td>결과 구분: PASS / FAIL / BLOCKED (외부 조건으로 실행 불가) / NOT RUN (미실행). 모든 항목은 &quot;기능 존재&quot;가 아니라 실제 실행 증거</td></tr>
+<tr><td><a href="test_report.html">Test report</a></td><td><code>test_report.html</code></td><td>실행 시각: 2026 12 19 (KST) · 호스트: Windows 11 (10.0.26300), Intel i5 9400F 6코어, RAM 15.9GB (여유</td></tr>
+<tr><td><a href="upstream_analysis.html">Upstream analysis</a></td><td><code>upstream_analysis.html</code></td><td>분석 시점: 2026 12 19 (KST). 세 저장소 모두 실제 클론 후 커밋을 고정해 읽었습니다. 라인 단위 전수 감사가 아니라 &quot;통합에 영향을 주는 경로&quot;를</td></tr>
+<tr><td><a href="search_v5.html">V5 Phase 4/5 — 하이브리드 검색과 개인 문맥</a></td><td><code>search_v5.html</code></td><td>apps/gateway/src/embeddings.ts — 임베딩 Provider( local hash v1 384차원, 외부 전송 없음 / OpenRouter </td></tr>
+<tr><td><a href="multi_agent_report.html">V5 Phase 6 — 멀티에이전트 및 병렬 실행</a></td><td><code>multi_agent_report.html</code></td><td>기존 Task 상태 기계·Worker·의존 관계·WorkMap 위에 역할 레이어를 추가했다(새 플랫폼 아님). agent roles.ts : 8역할. 모든 역할 </td></tr></tbody></table>
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dependencies · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Dependencies</h1>
+<h2>게이트웨이 (apps/gateway) 런타임</h2>
+<table>
+<thead>
+<tr>
+<th>패키지</th>
+<th>용도</th>
+<th>라이선스</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>hono, @hono/node-server</td>
+<td>HTTP API, SSE, 정적 서빙</td>
+<td>MIT</td>
+<td>OpenFuse와 동일 계열</td>
+</tr>
+<tr>
+<td>zod</td>
+<td>입력 검증(설치됨, 현재 수동 검증 위주)</td>
+<td>MIT</td>
+<td></td>
+</tr>
+<tr>
+<td>xlsx (SheetJS CE)</td>
+<td>xlsx 생성</td>
+<td>Apache-2.0</td>
+<td>커뮤니티 에디션</td>
+</tr>
+<tr>
+<td>docx</td>
+<td>docx 생성</td>
+<td>MIT</td>
+<td></td>
+</tr>
+<tr>
+<td>pdf-lib, @pdf-lib/fontkit</td>
+<td>PDF 생성/한글 폰트 임베드</td>
+<td>MIT</td>
+<td>Windows <code>malgun.ttf</code> 사용</td>
+</tr>
+<tr>
+<td>unpdf</td>
+<td>PDF 텍스트 추출</td>
+<td>MIT</td>
+<td></td>
+</tr>
+</tbody></table>
+<p>개발: typescript(Apache-2.0), tsx(MIT), @types/node(MIT). 런타임 DB: Node 내장 <code>node:sqlite</code>(별도 패키지 없음). HTTP 클라이언트: Node 내장 fetch.</p>
+<h2>웹 (apps/web)</h2>
+<p>react, react-dom(MIT), vite(MIT), @vitejs/plugin-react(MIT), typescript(Apache-2.0). UI 라이브러리/폰트 번들 없음(시스템 한글 폰트 사용).</p>
+<h2>외부 서비스</h2>
+<table>
+<thead>
+<tr>
+<th>서비스</th>
+<th>용도</th>
+<th>필수?</th>
+<th>비용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>OpenRouter</td>
+<td>LLM 추론(기본 Provider)</td>
+<td>실제 LLM 대화에 필요</td>
+<td>사용량 과금(아래 COST_REPORT)</td>
+</tr>
+<tr>
+<td>DuckDuckGo HTML 검색</td>
+<td><code>web_search</code></td>
+<td>선택(도구)</td>
+<td>무료(비공식 엔드포인트)</td>
+</tr>
+<tr>
+<td>Telegram Bot API</td>
+<td><code>send_telegram</code>(승인 필요)</td>
+<td>선택</td>
+<td>무료</td>
+</tr>
+<tr>
+<td>CopilotKit Intelligence</td>
+<td><strong>사용 안 함</strong></td>
+<td>-</td>
+<td>OpenFuse가 요구하던 유료/계정 의존성 제거</td>
+</tr>
+<tr>
+<td>Composio / E2B / Google OAuth</td>
+<td>사용 안 함</td>
+<td>-</td>
+<td>-</td>
+</tr>
+</tbody></table>
+<h2>업스트림 저장소 의존성(변경하지 않음)</h2>
+<ul>
+<li><code>upstream/nod</code>: pnpm 10.34.5, Node ≥24.21.0. PostgreSQL(pg, pg-boss), Docker 컨테이너(workspace/browser/firewall), Pi 하니스(<code>@earendil-works/pi-ai</code>, <code>pi-coding-agent</code>), <code>agent-browser</code>, <code>@composio/core</code>, <code>@huggingface/transformers</code>, <code>fastify</code> 등 837 패키지.</li>
+<li><code>upstream/openfuse</code>: pnpm 11.19.0, Node ≥22. <code>@copilotkit/runtime</code>(v2), <code>@ag-ui/client</code>, <code>@electric-sql/pglite</code>, <code>hono</code>, <code>@tanstack/ai*</code>, <code>@e2b/desktop</code>, <code>pdf-lib</code>, <code>parse5</code>, Expo RN.</li>
+<li><code>upstream/openbot</code>: bun 1.4.5. 미설치(참고용 클론만).</li>
+</ul>
+<h2>이번 세션에서 추가로 설치한 것 (프로젝트 밖)</h2>
+<ul>
+<li><code>npx pnpm@10.34.5</code>, <code>npx pnpm@11.19.0</code> (npx 캐시)</li>
+<li><code>embedded-postgres</code> + <code>@embedded-postgres/windows-x64</code> (scratch 디렉터리, Nod 서버 실행 검증용 PostgreSQL)</li>
+</ul>
+<h2>유료/계정 의존성 보고</h2>
+<ul>
+<li>OpenRouter: 종량제. 이번 세션 API 키가 없어 <strong>과금 0원</strong>.</li>
+<li>CopilotKit Intelligence: 계정/키 필요 → 도입하지 않음.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

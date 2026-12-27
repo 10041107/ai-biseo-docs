@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Security policy · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link active" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Security policy</h1>
+<h2>위협 모델 요약</h2>
+<table>
+<thead>
+<tr>
+<th>위협</th>
+<th>대응</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>무인증 API 접근</td>
+<td>모든 <code>/api/*</code>(public 4개 제외) 세션 쿠키 필요</td>
+<td>구현·테스트</td>
+</tr>
+<tr>
+<td>세션 탈취/고정</td>
+<td>HttpOnly + SameSite=Lax 쿠키, 7일 만료, 로그아웃 시 DB 삭제, 비활성화 시 전체 세션 삭제. HTTPS 배포 시 <code>X-Forwarded-Proto=https</code>면 Secure 부착</td>
+<td>구현</td>
+</tr>
+</tbody></table>
+<ul>
+<li>비밀번호 유출 | scrypt(랜덤 salt), 평문 저장 없음. 단, 로컬 개발 편의를 위해 정책을 3자 이상으로 완화하고 개발 계정을 <code>123/123</code>으로 통일함(127.0.0.1 바인딩 전용, 외부 노출 금지) | 구현 / 배포 전 강한 비밀번호 필수 |
+| CSRF | 상태 변경 요청 Origin==Host 검사 + SameSite=Lax | 구현·테스트 |
+| 브루트포스 | 로그인 12회/분/IP, 설정 10회/분, 메시지 30회/분/사용자 | 구현 |
+| 권한 상승 | admin 전용 API는 requireAdmin. 관리자 overview에 대화 본문 미포함 | 구현·테스트 |
+| 사용자 간 데이터 접근 | 모든 쿼리 user_id 조건. 타 사용자 thread/run/approval 404/403 | 구현·테스트(핵심 경로) |
+| 파일 경로 탈출 | <code>safePath()</code>로 <code>..</code>·절대경로 차단, 작업 공간 루트 내부만 | 구현·테스트 |
+| SSRF | <code>assertPublicUrl()</code>: http/https 외 스킴, localhost/127/10/172.16-31/192.168/169.254/fc/fd/fe80/metadata 차단 | 구현·테스트. 리다이렉트 최종 URL 재검증 미구현 |
+| Prompt injection (외부 내용) | 시스템 프롬프트에서 도구/웹 출력은 비신뢰 데이터로 명시. AI 저장 기억에 주입 패턴 검사. 스킬/기억은 지시가 아닌 데이터로 주입 | 부분(모델 행동은 모델 의존) |
+| API 키 노출 | 키는 서버 프로세스만 보관(환경변수·파일 또는 AES-256-GCM 암호화 DB 저장, 마스터 키 <code>data/vault.key</code>). API는 마스킹된 값만 반환, 응답·로그·작업 공간·감사로그에 미포함 | 구현. 테스트: 마스킹·비노출·관리자 전용 |
+| 결과 불확실 작업 재실행 | 승인은 정확한 인수에 바인딩, 1회 결정. 거절/승인 후 재요청 불가. 실행 실패 시 자동 재시도 없음(LLM 호출의 도구 루프 외) | 구현·테스트 |
+| 외부 부작용 | <code>send_telegram</code>, <code>fs_delete</code>는 승인 필수. 텔레그램은 토큰 설정 시에만 도구 노출 | 구현 |
+| 의존성 취약점 | <code>npm audit</code>는 배포 전 실행 필요 | 미실행 |
+| 비밀정보 커밋 | <code>.gitignore</code>에 <code>.env</code>, <code>data/</code>, <code>config/</code> 없음 → <code>config/openrouter.key</code>가 추적될 수 있음! | <strong>주의: 커밋 전 확인 필요</strong> |
+| 로그 민감정보 | 요청 본문은 로그에 쓰지 않음. 감사 로그는 메타데이터만 | 구현 |</li>
+</ul>
+<h2>승인 정책 (AI 비서 게이트웨이)</h2>
+<ul>
+<li>도구 정의의 <code>risk: &#39;approval&#39;</code>이면 실행 전에 <code>approvals</code> 행을 만들고 run을 <code>awaiting_approval</code>로 정지합니다.</li>
+<li>승인은 <code>approvalId</code>와 도구 인수 JSON에 바인딩됩니다. 승인 후 인수가 바뀐 요청은 새 승인을 받아야 합니다(재개 시 <code>runs.data.pending</code>의 인수로만 실행).</li>
+<li>승인 후 실행은 1회. 실패하면 결과를 그대로 사용자에게 보고하며 자동으로 같은 외부 변경을 반복하지 않습니다.</li>
+<li>거절 시 모델에 &quot;사용자가 거부했습니다&quot;라는 도구 결과를 전달하고 종료.</li>
+<li>Nod 엔진 사용 시: Nod의 trust/approvals가 그대로 적용되며, 게이트웨이는 Nod 승인 카드를 UI에 표시합니다.</li>
+</ul>
+<h2>개인정보 경계</h2>
+<ul>
+<li>관리자도 다른 사용자의 대화 본문/기억을 API로 볼 수 없습니다(관리자 overview는 카운트·사용량·시스템만). DB 파일 접근 권한자는 예외(호스트 소유자).</li>
+</ul>
+<h2>배포 전 필수 조치</h2>
+<ol>
+<li><code>config/openrouter.key</code>, <code>.env</code>, <code>data/</code>가 Git에 포함되지 않았는지 확인(<code>git status</code>, <code>git ls-files config data</code>).</li>
+<li>HTTPS 리버스 프록시 뒤에 두고 <code>BISEO_HOST=127.0.0.1</code> 유지, 외부 노출 금지(현재 로컬 전용 설계).</li>
+<li>초기 관리자 비밀번호 변경 기능 추가 필요(현재는 계정 생성 시 설정값 유지).</li>
+<li><code>npm audit</code>/<code>pnpm audit</code> 실행 및 잠금 파일 고정.</li>
+<li>다중 사용자 격리 테스트(T33~T36, T39) 통과 확인 후에만 직원 공개.</li>
+</ol>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

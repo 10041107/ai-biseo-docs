@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>V5 Phase 6 — 멀티에이전트 및 병렬 실행 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>V5 Phase 6 — 멀티에이전트 및 병렬 실행</h1>
+<h2>구조</h2>
+<ul>
+<li>기존 Task 상태 기계·Worker·의존 관계·WorkMap 위에 역할 레이어를 추가했다(새 플랫폼 아님).</li>
+<li><code>agent-roles.ts</code>: 8역할. 모든 역할 도구는 <code>risk:&#39;safe&#39;</code>만 허용하며 승인·쓰기·전송·재귀 도구는 없다.</li>
+<li><code>runSubagent</code>: 역할별 프롬프트·모델 티어·비용 한도·단계 상한. 결과는 JSON 보고를 파싱해 구조화 필드로 저장하고 실패 시 텍스트로 폴백한다.</li>
+<li><code>runParallelSubagents</code>: 작업 풀, 최대 동시 2(환경변수 <code>BISEO_SUBAGENT_CONCURRENCY</code>, 최대 4), 브라우저 역할 1, 위임 깊이 1(<code>BISEO_SUBAGENT_MAX_DEPTH</code>, 최대 2), 부모 비용 한도 <code>BISEO_SUBAGENT_COST_LIMIT</code>(기본 $0.15)와 월 예산을 매 단계 확인.</li>
+<li>측정: 실행 시점 RSS·가용 메모리 기록, 작업별 duration/token/cost를 <code>subagent_runs</code>에 저장.</li>
+</ul>
+<h2>결과 스키마</h2>
+<p><code>taskId, role, ok, summary, confirmedFacts[], sources[], files[], verification, failures[], followUps[], model, costUsd, promptTokens, completionTokens, durationMs, steps, toolsUsed[], depth</code></p>
+<h2>제한</h2>
+<ul>
+<li>하위 에이전트는 실제 파일 쓰기·발송·승인 불가(상위 에이전트가 검증 후 수행).</li>
+<li>Pi/OpenClaw 저장소는 <code>upstream/</code>에 있으나 실제 상시 에이전트로 설치하지 않았고, 이번 구현은 기존 구조 확장이다.</li>
+<li>실모델에서의 병렬 역할 실행 품질 평가는 AGENT_EVALUATION 단계에서 별도 측정 필요.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

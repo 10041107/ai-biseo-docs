@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Feature matrix · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Feature matrix</h1>
+<p>범례: <strong>Nod</strong> = upstream/nod에 구현, <strong>OpenFuse</strong> = upstream/openfuse에 구현, <strong>AI 비서</strong> = 이 프로젝트에서 구현/검증. 상태는 이번 세션 기준.</p>
+<table>
+<thead>
+<tr>
+<th>기능</th>
+<th>Nod</th>
+<th>OpenFuse</th>
+<th>AI 비서 (구현 위치)</th>
+<th>검증 상태</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>자연어 의도 해석</td>
+<td>Pi 하니스 + 시스템 프롬프트</td>
+<td>TanStack AI/외부 AG-UI</td>
+<td><code>runtime.ts</code> 시스템 프롬프트 + 문맥/기억/스킬 주입</td>
+<td>코드 완료, 실제 LLM 미검증(키 없음)</td>
+</tr>
+<tr>
+<td>에이전트 실행 루프</td>
+<td>턴 + Pi 세션</td>
+<td>ConversationAgent</td>
+<td><code>runtime.ts runLoop</code>(최대 10스텝, 도구 호출)</td>
+<td>mock로 루프/도구/승인 검증</td>
+</tr>
+<tr>
+<td>장기 기억</td>
+<td>O (서버가 기록)</td>
+<td>O(개인 기억, 편집)</td>
+<td><code>memory.ts</code> 9유형, 출처, 회수, 편집/삭제/비활성/내보내기</td>
+<td>자동 테스트 통과</td>
+</tr>
+<tr>
+<td>업무 스킬</td>
+<td>O(learned-skills, curator)</td>
+<td>피드백/선호 반영</td>
+<td><code>skills.ts</code> 저장·검색·사용통계·버전 이력, 프롬프트 주입</td>
+<td>자동 테스트 통과</td>
+</tr>
+<tr>
+<td>브라우저 조작</td>
+<td>O(agent-browser 컨테이너)</td>
+<td>O(브라우저 워커, 인수)</td>
+<td>웹 검색/페이지 읽기/다운로드만(헤드리스 브라우저 조작 미구현)</td>
+<td>부분</td>
+</tr>
+<tr>
+<td>컴퓨터 조작</td>
+<td>O(Docker workspace, 데스크톱)</td>
+<td>O(Docker/E2B 컴퓨터)</td>
+<td>샌드박스 폴더 + Python/Node 실행(OS 격리 아님)</td>
+<td>부분</td>
+</tr>
+<tr>
+<td>샌드박스</td>
+<td>Docker(권한·자원 제한)</td>
+<td>Docker/E2B</td>
+<td>경로 검증 샌드박스 디렉터리</td>
+<td>부분</td>
+</tr>
+<tr>
+<td>도구 실행</td>
+<td>MCP/Composio/CLI/HTTP 앱</td>
+<td>서버 도구 + 브라우저</td>
+<td><code>tools.ts</code> 18종(파일/프로세스/문서/웹/기억/스킬/예약/텔레그램)</td>
+<td>자동+브라우저 검증</td>
+</tr>
+<tr>
+<td>사용자 승인 정책</td>
+<td>trust.ts 단일 검사, fail-closed</td>
+<td>승인 + 재개</td>
+<td><code>runtime.ts</code> risk=approval → 대기 → 승인/거절, 인수 바인딩, 1회 결정</td>
+<td>자동+브라우저 검증</td>
+</tr>
+<tr>
+<td>비용/사용량</td>
+<td>model_usage 원장</td>
+<td>-</td>
+<td><code>usage</code> 원장, 월 예산, 초과 시 차단</td>
+<td>단위 테스트(라우팅/원장), 실과금 미검증</td>
+</tr>
+<tr>
+<td>스케줄러</td>
+<td>O(cron, 다수 정책)</td>
+<td>목표 추적/반복</td>
+<td><code>scheduler.ts</code> 5필드 cron, Asia/Seoul, 슬롯 중복 방지, 실행 이력, 수동 실행</td>
+<td>자동 테스트 통과</td>
+</tr>
+<tr>
+<td>채팅 UI</td>
+<td>React 웹(영어)</td>
+<td>Expo RN(영어)</td>
+<td><code>apps/web</code> React 한국어 우선, 라이트/다크, 반응형</td>
+<td>브라우저 검증</td>
+</tr>
+<tr>
+<td>실시간 작업 상태</td>
+<td><code>/api/events</code> delta + state</td>
+<td>AG-UI 스트림</td>
+<td>AG-UI SSE + <code>run_events</code> 재생(Last-Event-ID)</td>
+<td>브라우저+테스트</td>
+</tr>
+<tr>
+<td>인터랙티브 결과 카드</td>
+<td>제시(presentation) 카드</td>
+<td>메일/브라우저/PDF/재무 카드</td>
+<td>도구 카드, 승인 카드, 결과물 미리보기/다운로드 칩</td>
+<td>브라우저 검증</td>
+</tr>
+<tr>
+<td>작업 목록/활동</td>
+<td>tasks 원장, activity</td>
+<td>Activity 화면</td>
+<td><code>TasksView</code>(상태 필터, 실행 기록, 승인 내역)</td>
+<td>브라우저 검증</td>
+</tr>
+<tr>
+<td>선제적 제안</td>
+<td>proactivity 엔진</td>
+<td>Ideas(근거 표시)</td>
+<td>홈 요약(승인 대기/예약/최근 작업)만</td>
+<td>부분</td>
+</tr>
+<tr>
+<td>목표/프로젝트 관리</td>
+<td>tasks</td>
+<td>Goals &amp; Tracking</td>
+<td>프로젝트 기억(project 필드)만, 목표 화면 없음</td>
+<td>부분</td>
+</tr>
+<tr>
+<td>모바일 UI</td>
+<td>반응형 웹</td>
+<td>Expo 네이티브</td>
+<td>반응형 웹(≤860px), 모바일 뷰포트 캡처 확인</td>
+<td>브라우저 검증</td>
+</tr>
+<tr>
+<td>AG-UI 어댑터</td>
+<td>없음(자체 프로토콜)</td>
+<td>클라이언트(@ag-ui/client)</td>
+<td><code>agui.ts</code> 이벤트 매핑 + <code>nod.ts</code> 어댑터</td>
+<td>계약 테스트 4개 통과</td>
+</tr>
+<tr>
+<td>사용자 인증/권한</td>
+<td>단일 소유자 키</td>
+<td>단일 세션 토큰</td>
+<td><code>auth.ts</code> 다중 사용자, admin/user, 세션, 레이트리밋, Origin 검사</td>
+<td>테스트 통과</td>
+</tr>
+<tr>
+<td>외부 에이전트 연결</td>
+<td>채널(Telegram/WhatsApp), MCP</td>
+<td><code>AGENT_BACKEND=agui</code></td>
+<td>Nod 어댑터(HTTP/SSE). 범용 AG-UI 인바운드 엔드포인트는 미구현</td>
+<td>부분</td>
+</tr>
+<tr>
+<td>관리자 대시보드</td>
+<td>usage/trust/vault 페이지</td>
+<td>없음</td>
+<td><code>AdminView</code>(사용자·예산·시스템·엔진 상태)</td>
+<td>브라우저 검증</td>
+</tr>
+<tr>
+<td>데이터 통합</td>
+<td>PostgreSQL 단일</td>
+<td>PGlite/PostgreSQL</td>
+<td>SQLite 단일 + per-user 스코프</td>
+<td>테스트 통과</td>
+</tr>
+<tr>
+<td>스레드 저장/재생</td>
+<td>자체</td>
+<td>CopilotKit Intelligence(외부 키 필수)</td>
+<td>자체 호스팅 <code>threads/messages/run_events</code> (외부 키 불필요)</td>
+<td>통과(T44)</td>
+</tr>
+<tr>
+<td>이메일/일정 연동</td>
+<td>Gmail/Calendar/Slack 등 앱</td>
+<td>Gmail/Calendar OAuth</td>
+<td>미구현(도구 등록 구조만 존재)</td>
+<td>미구현</td>
+</tr>
+<tr>
+<td>음성/TTS</td>
+<td>O</td>
+<td>없음</td>
+<td>없음</td>
+<td>미구현</td>
+</tr>
+<tr>
+<td>Vault(비밀 저장)</td>
+<td>O</td>
+<td>토큰 암호화</td>
+<td>없음(키는 환경변수/파일만)</td>
+<td>미구현</td>
+</tr>
+<tr>
+<td>샌드박스 브라우저 인수</td>
+<td>O</td>
+<td>O</td>
+<td>없음</td>
+<td>미구현</td>
+</tr>
+</tbody></table>
+<h2>중복 기능 처리 결정</h2>
+<table>
+<thead>
+<tr>
+<th>중복 기능</th>
+<th>채택</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>에이전트 실행 루프</td>
+<td><strong>Nod</strong>(가능 시) / 내장 런타임(폴백)</td>
+<td>Nod의 Trust·샌드박스가 더 강하지만 Docker·모델키가 필요. 폴백은 이 머신에서 실제 작동 검증됨</td>
+</tr>
+<tr>
+<td>대화 스레드 저장</td>
+<td><strong>AI 비서 자체</strong>(OpenFuse의 CopilotKit Intelligence 대체)</td>
+<td>외부 계정 키 의존 제거, 멀티유저 격리 직접 제어</td>
+</tr>
+<tr>
+<td>승인 정책</td>
+<td>AI 비서 게이트웨이가 소유, Nod 사용 시 Nod Trust에도 전달</td>
+<td>OpenFuse 경유 명령도 동일 정책 통과 원칙</td>
+</tr>
+<tr>
+<td>UI</td>
+<td>AI 비서 웹(OpenFuse UX 패턴 차용)</td>
+<td>Expo 네이티브 빌드 도구 부재, 한국어/데스크톱 우선</td>
+</tr>
+<tr>
+<td>스케줄러</td>
+<td>내장(초기), Nod 스케줄러는 Nod 사용 시 위임</td>
+<td>Nod가 꺼진 상태에서도 독립 작동 요구</td>
+</tr>
+</tbody></table>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

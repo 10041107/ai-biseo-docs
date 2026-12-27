@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>실환경 검증 기록 (LIVE_VERIFICATION) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>실환경 검증 기록 (LIVE_VERIFICATION)</h1>
+<p>기준일 2026-12-21 · 게이트웨이 <code>0.6.13</code>(커밋 기준 HEAD) · 모델 <code>deepseek/deepseek-v4.1-flash-1214</code> (OpenRouter, <code>config/openrouter.key</code>) · 검증 데이터: 샌드박스 <code>biseo-data-v2</code> (운영 데이터 아님)</p>
+<h2>1. 실측 통과 항목</h2>
+<table>
+<thead>
+<tr>
+<th>영역</th>
+<th>방법</th>
+<th>결과</th>
+<th>증거</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>실모델 스트리밍 UI</td>
+<td>헤드리스 Chrome + CDP (<code>verify-composer.mjs</code>)</td>
+<td>전송·스트리밍·컴포저 초기화 정상</td>
+<td><code>docs/screenshots/live-llm-stream.png</code>, TEST_REPORT §7-26</td>
+</tr>
+<tr>
+<td>자연어 업무 7종</td>
+<td><code>scripts/e2e-live.mjs</code> (실 OpenRouter)</td>
+<td><strong>7/7 완료</strong>, 도구 누락 0, 산출물 2, 총 $0.003341, 42.4초</td>
+<td>TEST_REPORT §7-27</td>
+</tr>
+<tr>
+<td>보안 E2E</td>
+<td><code>scripts/e2e-security.mjs</code> (실 모델)</td>
+<td><strong>9/9</strong> — 교차 접근 404 5종 · 타인 승인 결정 400 · 승인 거부 유지 · 승인 삭제 · 경로 탈출 차단</td>
+<td>TEST_REPORT §7-28</td>
+</tr>
+<tr>
+<td>스트림 복구</td>
+<td><code>scripts/verify-resume.mjs</code> (mock 2.5초 지연)</td>
+<td>새로고침 후 같은 threadId에서 툴 카드·“작성 중” 복원 → 최종 답변 2건, 중복 없음</td>
+<td>TEST_REPORT §7-29</td>
+</tr>
+<tr>
+<td>오프라인 재연결</td>
+<td>CDP 오프라인 3.5초 → 온라인</td>
+<td>끊긴 지점부터 재연결 후 완료</td>
+<td>TEST_REPORT §7-29</td>
+</tr>
+<tr>
+<td>승인 카드 UI</td>
+<td>mock <code>fs_delete</code> → 승인 클릭</td>
+<td><code>sawApproval:true</code>, <code>clickedApprove:true</code>, 승인 후 실행 결과 표시</td>
+<td>TEST_REPORT §7-23</td>
+</tr>
+<tr>
+<td>자동 테스트</td>
+<td><code>pnpm test</code> (게이트웨이)</td>
+<td><strong>63/63</strong> (upstream/nod 고정 커밋 sparse 체크아웃 후)</td>
+<td>이 문서 하단</td>
+</tr>
+<tr>
+<td>작업 지도 그래프</td>
+<td><code>scripts/verify-workmap.mjs</code> (헤드리스 Chrome)</td>
+<td>실제 task 2개·의존 엣지 1개 렌더, 클릭 상세에 선행 작업 표시</td>
+<td><code>docs/screenshots/workmap-flow.png</code>, TEST_REPORT §7-32</td>
+</tr>
+<tr>
+<td>미니앱 상태 영속·버전 복구</td>
+<td><code>scripts/verify-miniapp.mjs</code> (헤드리스 Chrome)</td>
+<td>체크박스 상태 새로고침 후 유지, v2 수정 후 v1 복구 → v3, 복제 1개</td>
+<td>TEST_REPORT §7-33</td>
+</tr>
+<tr>
+<td>Puck 시각 편집</td>
+<td><code>scripts/verify-puck.mjs</code> (헤드리스 Chrome)</td>
+<td>편집기 마운트, 제목 블록 선택·텍스트 수정·Publish → v2 저장, state·$bindState·on.press 보존</td>
+<td>TEST_REPORT §7-34</td>
+</tr>
+<tr>
+<td>자연어 미니앱 생성(실모델)</td>
+<td><code>scripts/e2e-miniapp.mjs</code></td>
+<td>도구 이름 없이 “팀 주간 할 일 체크 미니앱 만들어 줘” → create_miniapp 호출·19요소 저장. “이름을 팀 주간 할 일로 바꿔 줘” → list_miniapps→update_miniapp 이름만 변경(v3, 스펙 유지)</td>
+<td>TEST_REPORT §7-35</td>
+</tr>
+<tr>
+<td>빌드</td>
+<td><code>pnpm --dir apps/web build</code></td>
+<td>tsc 통과, Vite 빌드 성공</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<h3>e2e-live 7개 시나리오 (실측)</h3>
+<table>
+<thead>
+<tr>
+<th>시나리오</th>
+<th>도구</th>
+<th>시간</th>
+<th>비용</th>
+<th>결과물</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>일반 질문</td>
+<td>—</td>
+<td>2.9s</td>
+<td>$0.000155</td>
+<td>텍스트 답변</td>
+</tr>
+<tr>
+<td>파일 작성</td>
+<td><code>fs_write</code></td>
+<td>4.2s</td>
+<td>$0.000333</td>
+<td><code>인사.txt</code></td>
+</tr>
+<tr>
+<td>파일 읽기</td>
+<td><code>fs_read</code></td>
+<td>2.2s</td>
+<td>$0.000322</td>
+<td>내용 요약</td>
+</tr>
+<tr>
+<td>엑셀 생성</td>
+<td><code>make_xlsx</code></td>
+<td>4.4s</td>
+<td>$0.000434</td>
+<td><code>이번주_지출내역_2026-12-21.xlsx</code></td>
+</tr>
+<tr>
+<td>기억 저장</td>
+<td><code>memory_save</code></td>
+<td>4.2s</td>
+<td>$0.000355</td>
+<td>취향 기억</td>
+</tr>
+<tr>
+<td>위임 조사</td>
+<td><code>delegate_task</code></td>
+<td>10.3s</td>
+<td>$0.001088</td>
+<td>헌법 제1조 조사 결과</td>
+</tr>
+<tr>
+<td>웹 검색</td>
+<td><code>web_search</code>→<code>fetch_url</code></td>
+<td>14.2s</td>
+<td>$0.000654</td>
+<td>출처 포함 답변</td>
+</tr>
+</tbody></table>
+<h2>2. Nod 실패 테스트 원인과 수정</h2>
+<ul>
+<li>원인: <code>upstream/</code>가 <code>.gitignore</code> 대상이라 저장소에는 없고, 로컬 체크아웃에도 <code>upstream/nod</code>가 없어 <code>Phase 3: Nod skill importer</code>가 <code>Nod 스킬 폴더를 찾을 수 없습니다</code>로 실패했다. 소스 버그가 아니라 체크아웃 구성 문제였다.</li>
+<li>수정(코드 변경 아님, 로컬 환경): <code>upstream/nod</code>를 blobless·sparse 체크아웃으로 고정 커밋 <code>0e04b9c609823b5c6092ea695623b1bbf8008700</code>에 맞춰 <code>src/runtime/skills</code>만 받았다(31개 팩).</li>
+<li>결과: <code>pnpm test</code> <strong>63 pass / 0 fail</strong> (T13b 정션·환경변수 격리 테스트 포함).</li>
+</ul>
+<h2>3. 아직 실환경 검증하지 않은 것</h2>
+<ul>
+<li>외부 서비스 OAuth 실계정 연결(Google Contacts/Gmail/Calendar/Drive/Sheets, Slack, Notion, GitHub, Hermes) — provider 도구가 <code>/api/capabilities</code> 51개 목록에도 없음.</li>
+<li>브라우저 도구의 실제 웹사이트 조작(로컬 CLI 등록은 확인, 실사이트 E2E 없음).</li>
+<li>MCP 외부 서버 연결(MCP Apps 샌드박스 프록시만 존재).</li>
+<li>미니앱 자연어 생성·수정 실모델 실행, 예약 발화, 능동 스캔 알림.</li>
+<li>Nod 런타임 실연동(<code>/api/health</code> → <code>nod.ok:false</code>, &quot;Nod 접근 키 미설정&quot;).</li>
+<li>100개 한국어 업무 시나리오 평가(현재 7개).</li>
+</ul>
+<h2>2026-12-21 Docker 샌드박스 실검증</h2>
+<ul>
+<li>WSL 3.0.5·Docker Desktop 4.103.0 설치·Docker Engine 29.10.2 실행 확인</li>
+<li><code>BISEO_SANDBOX=docker</code> 상태 kind=docker·isolated=true</li>
+<li>네트워크 차단, 읽기 전용 루트, 메모리 256m 제한, 작업폴더 마운트 실증</li>
+</ul>
+<h2>2026-12-21 Nod 실연동 검증</h2>
+<ul>
+<li>Nod 서버 기동·PostgreSQL·브라우저/워크스페이스 컨테이너 정상</li>
+<li>실제 OpenRouter 모델 호출·SSE·AI 비서 Nod 어댑터 RUN_FINISHED까지 실검증</li>
+<li>Nod 단일 소유자 제한(NOD_ALLOWED_USER_IDS/admin) 및 auto 기본 제외 적용</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

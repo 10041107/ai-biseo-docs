@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Test plan · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link active" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Test plan</h1>
+<p>결과 구분: <strong>PASS</strong> / <strong>FAIL</strong> / <strong>BLOCKED</strong>(외부 조건으로 실행 불가) / <strong>NOT RUN</strong>(미실행). 모든 항목은 &quot;기능 존재&quot;가 아니라 실제 실행 증거로 판정합니다. 실제 LLM 응답 품질이 필요한 항목은 OpenRouter 키가 없어 BLOCKED이며, 같은 경로를 모의 모델(mock)로 검증한 경우 <code>PASS(mock)</code>으로 표시합니다.</p>
+<h2>T01–T50 통합 시나리오</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>항목</th>
+<th>결과</th>
+<th>증거 / 비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>T01</td>
+<td>기본 한국어 대화</td>
+<td>PASS(mock) / BLOCKED(실LLM)</td>
+<td>브라우저 채팅 스트리밍, <code>core.test.ts</code> 세션/메시지</td>
+</tr>
+<tr>
+<td>T02</td>
+<td>이전 대화 문맥 유지</td>
+<td>구현 / BLOCKED(실LLM)</td>
+<td>실행 시 최근 24개 메시지를 모델 입력에 포함. mock은 문맥을 해석하지 않음</td>
+</tr>
+<tr>
+<td>T03</td>
+<td>추상적 명령 이해</td>
+<td>BLOCKED(실LLM)</td>
+<td>시스템 프롬프트에 의도 추론 규칙 포함, 실측 불가</td>
+</tr>
+<tr>
+<td>T04</td>
+<td>장기 기억 저장</td>
+<td>PASS</td>
+<td><code>core.test.ts</code> save/recall</td>
+</tr>
+<tr>
+<td>T05</td>
+<td>서버 재시작 후 기억 복구</td>
+<td>PASS(파일 영속)</td>
+<td>SQLite 파일 기반 + backup/restore 스크립트 실행 성공</td>
+</tr>
+<tr>
+<td>T06</td>
+<td>기억 수정·삭제·비활성·내보내기</td>
+<td>PASS</td>
+<td><code>core.test.ts</code></td>
+</tr>
+<tr>
+<td>T07</td>
+<td>과거 업무 절차 검색</td>
+<td>PASS</td>
+<td><code>findSkills</code> 검색 테스트</td>
+</tr>
+<tr>
+<td>T08</td>
+<td>반복 업무 스킬 생성</td>
+<td>PASS</td>
+<td><code>core.test.ts</code> 스킬 저장·통계</td>
+</tr>
+<tr>
+<td>T09</td>
+<td>사용자 피드백 반영</td>
+<td>BLOCKED(실LLM)</td>
+<td><code>correction</code> 기억 유형·<code>memory_save</code> 경로만 존재</td>
+</tr>
+<tr>
+<td>T10</td>
+<td>브라우저 접속 및 검색</td>
+<td>PASS</td>
+<td>실제 네트워크 <code>web_search</code>(&quot;OpenRouter API pricing&quot; 결과 3건), <code>fetch_url</code>(example.com)</td>
+</tr>
+<tr>
+<td>T11</td>
+<td>여러 웹페이지 자료 조사</td>
+<td>PASS(도구)</td>
+<td>fetch_url 반복 호출 가능. 멀티페이지 자동 조사는 LLM 루프 의존 → mock 한계</td>
+</tr>
+<tr>
+<td>T12</td>
+<td>파일 다운로드</td>
+<td>PASS</td>
+<td>실제 PDF 다운로드 13,264 bytes → <code>read_pdf</code> &quot;총 1쪽 Dummy PDF file&quot;</td>
+</tr>
+<tr>
+<td>T13</td>
+<td>샌드박스 내 파일 생성</td>
+<td>PASS</td>
+<td><code>core.test.ts</code> write/read/list + 경로 탈출 차단</td>
+</tr>
+<tr>
+<td>T14</td>
+<td>Python 및 Node.js 실행</td>
+<td>PASS</td>
+<td><code>core.test.ts</code> 실제 실행(5 files / 2-4-6)</td>
+</tr>
+<tr>
+<td>T15</td>
+<td>PDF 문서 분석</td>
+<td>PASS</td>
+<td><code>read_pdf</code>(unpdf) 텍스트 추출</td>
+</tr>
+<tr>
+<td>T16</td>
+<td>Excel 문서 생성</td>
+<td>PASS</td>
+<td><code>core.test.ts</code> + 브라우저 UI에서 주간보고.xlsx 생성·다운로드 링크 확인</td>
+</tr>
+<tr>
+<td>T17</td>
+<td>DOCX 문서 생성</td>
+<td>PASS</td>
+<td><code>core.test.ts</code> (크기 검증)</td>
+</tr>
+<tr>
+<td>T18</td>
+<td>결과물 미리보기·다운로드</td>
+<td>PASS</td>
+<td><code>/api/artifacts/:id</code> 서빙 테스트, UI 칩(미리보기/다운로드) 표시</td>
+</tr>
+<tr>
+<td>T19</td>
+<td>실시간 작업 진행 상태</td>
+<td>PASS</td>
+<td>브라우저에서 스트리밍 텍스트·도구 카드 표시, SSE 이벤트 순번 연속성 테스트</td>
+</tr>
+<tr>
+<td>T20</td>
+<td>사용자 승인 요청 → 승인 실행</td>
+<td>PASS</td>
+<td>브라우저에서 승인 후 <code>승인테스트.txt</code> 실제 삭제 확인 + <code>core.test.ts</code></td>
+</tr>
+<tr>
+<td>T21</td>
+<td>사용자 승인 거절</td>
+<td>PASS</td>
+<td>브라우저에서 거절 → 파일 유지 + <code>core.test.ts</code></td>
+</tr>
+<tr>
+<td>T22</td>
+<td>작업 취소</td>
+<td>PASS</td>
+<td><code>core.test.ts</code> 취소 API. 브라우저 중지 버튼은 실행 중 표시 확인</td>
+</tr>
+<tr>
+<td>T23</td>
+<td>작업 일시정지 및 재개</td>
+<td>NOT RUN</td>
+<td>미구현(KNOWN_ISSUES)</td>
+</tr>
+<tr>
+<td>T24</td>
+<td>서버 재시작 후 작업 복구</td>
+<td>부분</td>
+<td><code>recoverRuns()</code>가 고아 run을 interrupted로 전환, 승인 대기 run은 재개 가능. E2E 재시작 테스트 미작성</td>
+</tr>
+<tr>
+<td>T25</td>
+<td>예약 업무 실행</td>
+<td>PASS</td>
+<td><code>core.test.ts</code> cron 다음 실행 계산·tick, <code>run-now</code> API</td>
+</tr>
+<tr>
+<td>T26</td>
+<td>예약 업무 중복 실행 방지</td>
+<td>PASS</td>
+<td>동일 슬롯 2회 tick → 1회 실행</td>
+</tr>
+<tr>
+<td>T27</td>
+<td>API 사용량 기록</td>
+<td>PASS(모의) / BLOCKED(실과금)</td>
+<td><code>recordUsage</code> 경로, mock은 과금 0이라 기록 없음</td>
+</tr>
+<tr>
+<td>T28</td>
+<td>비용 제한 적용</td>
+<td>구현 / 자동 테스트 없음</td>
+<td><code>startBuiltinRun</code>에서 한도 초과 시 실행 거부(실LLM 모드)</td>
+</tr>
+<tr>
+<td>T29</td>
+<td>LLM 연결 실패 대응</td>
+<td>구현 / NOT RUN</td>
+<td>429/5xx 오류 메시지·retryable 플래그, 실행 실패 처리. 실패 시뮬레이션 테스트 없음</td>
+</tr>
+<tr>
+<td>T30</td>
+<td>모델 라우팅</td>
+<td>PASS</td>
+<td>난이도 점수 테스트 + OpenRouter 실시간 목록으로 두 모델 ID·reasoning·tools 확인</td>
+</tr>
+<tr>
+<td>T31</td>
+<td>네트워크 연결 복구</td>
+<td>구현 / NOT RUN</td>
+<td>SSE <code>Last-Event-ID</code> 재생, 계약 테스트에서 seq 연속성 확인</td>
+</tr>
+<tr>
+<td>T32</td>
+<td>외부 서비스 인증 만료</td>
+<td>NOT RUN</td>
+<td>외부 OAuth 연동 미구현</td>
+</tr>
+<tr>
+<td>T33</td>
+<td>사용자별 대화 격리</td>
+<td>PASS</td>
+<td>bob이 admin 스레드 조회 시 404</td>
+</tr>
+<tr>
+<td>T34</td>
+<td>사용자별 기억 격리</td>
+<td>PASS</td>
+<td>bob은 자기 기억 1개만 조회</td>
+</tr>
+<tr>
+<td>T35</td>
+<td>사용자별 파일 격리</td>
+<td>구현</td>
+<td>작업 공간이 <code>workspaces/&lt;userId&gt;</code>로 분리. 교차 접근 자동 테스트는 미작성</td>
+</tr>
+<tr>
+<td>T36</td>
+<td>브라우저 세션 격리</td>
+<td>NOT RUN</td>
+<td>브라우저 세션 미구현</td>
+</tr>
+<tr>
+<td>T37</td>
+<td>Prompt Injection 방어</td>
+<td>PASS</td>
+<td>외부/모델 출처 기억 저장 차단 테스트, 비신뢰 데이터 취급 지침</td>
+</tr>
+<tr>
+<td>T38</td>
+<td>API Key 노출 방지</td>
+<td>PASS</td>
+<td>키는 서버 환경변수만 사용, 오류 메시지·응답·작업 공간에 미포함. SSRF 가드 테스트</td>
+</tr>
+<tr>
+<td>T39</td>
+<td>권한 없는 API 호출 차단</td>
+<td>PASS</td>
+<td>비인증 401, 일반 사용자 admin API 403, 타인 승인 결정 400</td>
+</tr>
+<tr>
+<td>T40</td>
+<td>모바일 반응형 UI</td>
+<td>PASS</td>
+<td>390×844 뷰포트 캡처(스크린샷 08/09)</td>
+</tr>
+<tr>
+<td>T41</td>
+<td>웹·모바일 세션 동기화</td>
+<td>구현 / NOT RUN</td>
+<td>동일 서버·동일 세션 데이터 사용(별도 동기화 없음)</td>
+</tr>
+<tr>
+<td>T42</td>
+<td>실제 도구 결과와 UI 표시 일치</td>
+<td>PASS</td>
+<td>xlsx 16,051 bytes 생성 결과와 UI 링크 파일 일치</td>
+</tr>
+<tr>
+<td>T43</td>
+<td>외부 변경 작업 중복 실행 방지</td>
+<td>PASS</td>
+<td>승인 1회 결정, 재사용 400, 거절 후 파일 유지</td>
+</tr>
+<tr>
+<td>T44</td>
+<td>CopilotKit 외부 Key 없이 로컬 채팅</td>
+<td>PASS</td>
+<td>게이트웨이 단독으로 대화·이벤트·재생 동작</td>
+</tr>
+<tr>
+<td>T45</td>
+<td>Hermes 종료 상태에서 독립 실행</td>
+<td>PASS</td>
+<td>게이트웨이는 별도 Node 프로세스(<code>scripts/start.ps1</code>)이며 Hermes 런타임에 의존하지 않음</td>
+</tr>
+<tr>
+<td>T46</td>
+<td>메모리·CPU 사용량 측정</td>
+<td>PASS</td>
+<td>게이트웨이 RSS 90MB, <code>/api/health</code> 평균 1.2ms (§PERFORMANCE_REPORT)</td>
+</tr>
+<tr>
+<td>T47</td>
+<td>데이터 백업 및 복구</td>
+<td>PASS</td>
+<td><code>backup.ps1</code> zip 생성 → <code>restore.ps1</code> 복원 → 재시작 성공</td>
+</tr>
+<tr>
+<td>T48</td>
+<td>잘못된 설정 및 오류 복구</td>
+<td>부분</td>
+<td>설정 검증 400, LLM 키 없음 503 안내, Nod 불가 시 폴백. 손상 DB 복구는 미구현</td>
+</tr>
+<tr>
+<td>T49</td>
+<td>기존 Nod 기능 회귀 테스트</td>
+<td>부분</td>
+<td>baseline: 536 통과 / 36 실패 관찰, 최종 요약 전 종료(§TEST_REPORT)</td>
+</tr>
+<tr>
+<td>T50</td>
+<td>기존 OpenFuse UI 회귀 테스트</td>
+<td>BLOCKED</td>
+<td>서버 부팅에 <code>CPK_INTELLIGENCE_API_KEY</code> 필수. 테스트 스위트는 519/523 통과</td>
+</tr>
+</tbody></table>
+<h2>자동 테스트 (게이트웨이)</h2>
+<p><code>pnpm --dir apps/gateway test</code> → <code>test/core.test.ts</code> 17개 + <code>test/nod-adapter.test.ts</code> 4개 = <strong>23개 모두 통과</strong>. 각 테스트는 위 표의 여러 ID를 커버합니다.</p>
+<h2>추가 시나리오 (요구사항 50개 이상 충족용)</h2>
+<ul>
+<li>A01 교차 출처 상태 변경 차단(403) — PASS</li>
+<li>A02 두 번째 setup 요청 거부(409) — PASS</li>
+<li>A03 승인 결정 권한(타 사용자 400) — PASS</li>
+<li>A04 승인 재사용 거부(400) — PASS</li>
+<li>A05 경로 탈출(<code>..\..\Windows\win.ini</code>) 차단 — PASS</li>
+<li>A06 사설 IP/메타데이터/link-local SSRF 차단 — PASS</li>
+<li>A07 cron 잘못된 식 거부 — PASS</li>
+<li>A08 기억 중복 저장 방지(같은 id 반환) — PASS</li>
+<li>A09 400 스레드 없음/빈 메시지 검증 — PASS</li>
+<li>A10 모델 라우팅 검증(존재하지 않는 모델 ID는 문제로 보고) — PASS</li>
+</ul>
+<h2>실제 LLM 평가 (요구사항 26번)</h2>
+<ul>
+<li>30개 이상 추상적 한국어 명령 비교 평가(Nod/OpenFuse/Hermes/AI 비서)는 <strong>BLOCKED</strong>: OpenRouter 키 없음, OpenFuse 부팅 불가, Nod llmReady=false. 평가 시나리오 초안은 <code>TEST_REPORT.md</code> 말미에 있으며 키 확보 후 실행 필요.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

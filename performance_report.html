@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Performance report · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>Performance report</h1>
+<p>측정 환경: Windows 11, i5-9400F 6코어, RAM 15.9GB, Node v24.15.0, 2026-12-19. <code>BISEO_ENGINE=mock</code>(모의 LLM, 외부 호출 없음). 실 LLM 호출 비용/지연은 키 부재로 측정하지 못했습니다.</p>
+<h2>실측값</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+<th>측정 방법</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>게이트웨이 RSS</td>
+<td><strong>90 MB</strong></td>
+<td><code>/api/admin/overview</code> → <code>system.rssMb</code></td>
+</tr>
+<tr>
+<td>게이트웨이 <code>/api/health</code> 평균 지연</td>
+<td><strong>1.2 ms</strong></td>
+<td>20회 순차 fetch 평균</td>
+</tr>
+<tr>
+<td>동시 5요청 <code>/api/health</code> 완료</td>
+<td>5 ms</td>
+<td><code>Promise.all</code></td>
+</tr>
+<tr>
+<td>Nod 서버 RSS (참고)</td>
+<td>244 MB</td>
+<td>Windows <code>Get-Process node</code> WorkingSet</td>
+</tr>
+<tr>
+<td>시스템 여유 메모리</td>
+<td>5,357 MB / 16,318 MB</td>
+<td>위 overview</td>
+</tr>
+<tr>
+<td>게이트웨이 uptime (측정 시점)</td>
+<td>350초</td>
+<td>위 overview</td>
+</tr>
+<tr>
+<td>SQLite DB 크기</td>
+<td>수십 KB (백업 zip 29 KB)</td>
+<td><code>data/backups/*.zip</code></td>
+</tr>
+<tr>
+<td>웹 번들</td>
+<td>JS 269 KB (gzip 82 KB), CSS 9.8 KB (gzip 2.6 KB)</td>
+<td>Vite build 출력</td>
+</tr>
+</tbody></table>
+<h2>구성별 자원 사용 특성</h2>
+<ul>
+<li>게이트웨이: 단일 Node 프로세스. SQLite는 프로세스 내 접근, 브라우저는 사용자당 Chromium 1탭이 아니면 추가 프로세스 없음(웹 UI는 사용자 브라우저에서 실행).</li>
+<li>도구 실행: <code>run_python</code>/<code>run_node</code>는 요청마다 자식 프로세스를 만들고 30초 타임아웃·출력 8KB 상한을 적용합니다(테스트에서 Python 195ms, 문서 생성 3종 합계 약 1.3초).</li>
+<li>Nod(사용 시): 서버 244MB + PostgreSQL + Docker 컨테이너(workspace 8GB/4CPU·browser 8GB/6CPU 상한이 compose 기본값). 16GB 노트북에서는 Docker VM 메모리를 4~6GB로 제한하고 <code>NOD_WORKSPACE_MEMORY</code>/<code>NOD_BROWSER_MEMORY</code>로 낮추는 것이 안전합니다.</li>
+<li>메모리 보호: 동시 실행은 스레드당 1개(<code>POST messages</code>가 진행 중 run이 있으면 409), 사용자별 메시지 레이트리밋 30회/분, 대화 문맥은 최근 24개 메시지로 제한, 기억은 상위 8개만 주입합니다.</li>
+</ul>
+<h2>개선 여지</h2>
+<ul>
+<li>LLM 스트리밍 응답의 지연은 외부 Provider에 좌우되며, 토큰 사용량은 <code>usage</code> 테이블로 추적됩니다(실호출 후 측정 필요).</li>
+<li>Nod 사용 시 별도 PostgreSQL/Docker가 메모리를 크게 사용하므로, 노트북 단일 사용자 구간에서는 내장 런타임(게이트웨이 단독, 90MB)이 가장 가볍습니다.</li>
+<li>대용량 파일 다운로드 상한 10MB, <code>fetch_url</code> 1.5MB, <code>fs_read</code> 2MB로 제한되어 있습니다.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

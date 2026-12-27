@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>오픈소스 재사용 매트릭스 (Open-Source Reuse Matrix) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>오픈소스 재사용 매트릭스 (Open-Source Reuse Matrix)</h1>
+<p>기준일: 2026-12-19 (KST). 전략: 공식 패키지 설치 → 독립 서비스 연동 → 소스 모듈 이식 → Adapter 개발 → 최소 자체 개발 순서.
+상태 정의: <code>SOURCE_ANALYZED</code> / <code>PACKAGE_INSTALLED</code> / <code>SOURCE_PORTED</code> / <code>ADAPTER_IMPLEMENTED</code> / <code>INTEGRATED</code> / <code>MOCK_VERIFIED</code> / <code>LIVE_VERIFIED</code> / <code>BLOCKED</code> / <code>NOT_RUN</code>.
+&quot;원본 기능을 참고해 새로 작성&quot;한 경우 재사용으로 보고하지 않습니다.</p>
+<h2>1. 기능별 현황</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>기능</th>
+<th>원본 저장소 (경로)</th>
+<th>통합 위치</th>
+<th>재사용 방식</th>
+<th>상태</th>
+<th>실제 실행 결과 / 비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>브라우저 자동 조작</td>
+<td>vercel-labs/agent-browser (<code>bin/agent-browser.js</code> CLI, <code>skill-data/core/SKILL.md</code>)</td>
+<td><code>apps/gateway/src/browser.ts</code> (어댑터), <code>tool-registry.ts</code></td>
+<td>공식 npm 패키지 <code>agent-browser@0.45.1</code> + CLI 어댑터</td>
+<td><strong>LIVE_VERIFIED</strong></td>
+<td>실제 Chrome(159)로 selenium web-form 열기 → 스냅샷(@e2 등) → 텍스트/비밀번호 입력 → Submit 클릭 → <code>submitted-form.html?my-text=AI 비서+browser+test</code> 이동(DOM 변경 true) → 스크린샷 아티팩트 생성 → 탭 목록 → 종료. localhost 접근 차단 확인. 로그: <code>.local/browser-live.log</code>, 테스트 <code>browser-live.mts</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>브라우저 도구 스킬 지침</td>
+<td>agent-browser <code>skill-data/core/SKILL.md</code></td>
+<td><code>intent.ts</code> browser 힌트, 도구 설명</td>
+<td>지침 반영(스킬 레지스트리 등록은 미완)</td>
+<td>ADAPTER_IMPLEMENTED</td>
+<td>도구 15종: open, snapshot, click, fill, type, press, select, scroll, wait, screenshot, tabs, switch_tab, download, upload, close. 변경 도구는 승인 필수, 인수 화이트리스트</td>
+</tr>
+<tr>
+<td>3</td>
+<td>브라우저 화면 UI (사용자 직접 조작)</td>
+<td>OpenFuse <code>apps/mobile/src/BrowserConsole.web.tsx</code> 등 (미포팅)</td>
+<td>자체 <code>BrowserPanel.tsx</code> + <code>GET /api/browser/preview</code>, <code>POST /api/browser/close</code>, <code>browser_state</code> 테이블</td>
+<td>자체 패널이 agent-browser 세션을 3.5초마다 캡처</td>
+<td><strong>LIVE_VERIFIED</strong></td>
+<td>실제 브라우저 탭에서 Example Domain 화면(data URL PNG)·탭·제목·URL 표시 확인(스크린샷 22). <strong>직접 조작 전환</strong>: agent-browser <code>stream enable</code>(로컬 전용 WebSocket 프리뷰)을 <code>POST /api/browser/takeover</code>로 켜고 BrowserPanel iframe에 라이브 뷰포트 표시, “AI에게 다시 맡기기”로 같은 세션에서 AI 재개(스크린샷 24, iframe 127.0.0.1:57650 확인). OpenFuse BrowserConsole 포팅은 하지 않음(자체 패널로 대체)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Playwright MCP (대체 브라우저 Provider)</td>
+<td>microsoft/playwright-mcp</td>
+<td>—</td>
+<td>—</td>
+<td>SOURCE_ANALYZED</td>
+<td>클론만 완료. agent-browser와 중복 노출 방지를 위해 미연결</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Nod 실행 엔진</td>
+<td>n8n-io/nod (<code>src/runtime/*</code>, <code>src/server/*</code>, <code>src/providers/pi/*</code>)</td>
+<td><code>nod.ts</code> HTTP 어댑터 + <code>연결 → Nod 실행 엔진 연결</code> UI</td>
+<td>독립 서비스 연동</td>
+<td>ADAPTER_IMPLEMENTED / BLOCKED</td>
+<td>실제 Nod(127.0.0.1:4310) 연결 성공(<code>llmReady:false</code>). 턴 실행은 Nod 모델 설정 + Docker 샌드박스 필요</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Nod 업무 스킬 라이브러리</td>
+<td>nod <code>src/runtime/skills/</code> (31개 팩, SHA 0e04b9c6)</td>
+<td><code>apps/gateway/src/upstream-skills.ts</code>, <code>upstream_skills</code> 테이블, <code>GET /api/upstream-skills</code>, <code>POST /api/upstream-skills/import</code>, <code>POST /api/upstream-skills/:id/enable</code>, <code>스킬 → Nod 업무 스킬 라이브러리</code> UI</td>
+<td>원본 SKILL.md 데이터 이식 + 어댑터</td>
+<td><strong>LIVE_VERIFIED</strong></td>
+<td>31개 팩 임포트 확인(원본 경로·커밋·라이선스·참고자료 수 보관). 사용자별 필요 연결(추정: gmail/calendar/contacts/drive/slack/notion/github/hermes/브라우저)과 현재 연결 상태를 비교해 사용 가능 12개 / 사용 불가 19개 표시. &#39;내 스킬에 추가&#39;로 skills 테이블 등록 확인. 추정 기반이며 원본 SKILL.md에는 도구 메타데이터가 없음. 스크린샷 <code>19-nod-skills-library.png</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>OpenClaw agent-core 이식</td>
+<td>openclaw/openclaw <code>packages/agent-core/src/tool-repeat-guard.ts</code> (d02a4c2c, MIT)</td>
+<td><code>apps/gateway/src/repeat-guard.ts</code>, <code>runtime.ts</code> runLoop</td>
+<td>소스 이식(내부 훅 제외, 인수 정규화 비교만)</td>
+<td>SOURCE_PORTED + MOCK_VERIFIED</td>
+<td>동일 도구·동일 인수 3회 연속 호출 시 시스템 경고를 도구 결과에 추가, 20회째 실행 차단·run 실패(<code>tool_repeat_limit</code>). 원본 상수·문구 유지. 단위 테스트 통과. <strong>미이식</strong>: 반복 감지 실제 루프 시나리오 통합 테스트(모의 LLM이 반복 호출을 만들지 못함), assistant-repetition-guard</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Mastra 워크플로</td>
+<td>mastra-ai/mastra <code>packages/core/src/workflows/*</code></td>
+<td>—</td>
+<td>—</td>
+<td>NOT_RUN</td>
+<td><code>@mastra/core</code> 공개 API 우선</td>
+</tr>
+<tr>
+<td>9</td>
+<td>외부 서비스 연결 (Google/Slack/Notion/GitHub/Hermes/로컬)</td>
+<td>자체 Connector (<code>connections/*</code>) — OpenFuse <code>packages/integrations</code>, <code>google-auth.ts</code> 미이식</td>
+<td><code>apps/gateway/src/connections/</code></td>
+<td>자체 구현 + 토큰/OAuth UI</td>
+<td>ADAPTER_IMPLEMENTED / MOCK_VERIFIED</td>
+<td>local_folder 카드→연결→재개, Hermes 실제 세션 5건 수집 검증. Google OAuth는 클라이언트 자격 필요</td>
+</tr>
+<tr>
+<td>10</td>
+<td>MCP SDK (동적 도구)</td>
+<td>공식 <code>@modelcontextprotocol/sdk</code> (Client + Stdio/StreamableHTTP Transport)</td>
+<td><code>apps/gateway/src/mcp.ts</code>, 테이블 <code>mcp_servers</code>·<code>mcp_tools</code>, <code>GET/POST /api/mcp*</code>, <code>연결 → MCP 도구 연결</code> UI, <code>tool-registry.ts</code></td>
+<td>공식 SDK 패키지 + 어댑터</td>
+<td><strong>LIVE_VERIFIED</strong></td>
+<td>stdio MCP 서버 등록 → <code>listTools</code> 2개 발견 → 승인 등급(<code>approval</code>) 도구 <code>mcp_echo_fixture_add</code> 호출 결과 <code>5</code>, <code>echo</code> 결과 <code>echo:안녕</code> 확인. 서버 비활성 시 도구 즉시 숨김, 명령 화이트리스트(<code>node·npx·uvx·python·python3</code>)가 <code>powershell</code> 거부. 실행 중 Gateway API로 등록/목록 확인(도구 2개). 자동 테스트 <code>Phase 4-3</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td>n8n 연동</td>
+<td>n8n-io/n8n</td>
+<td>—</td>
+<td>—</td>
+<td>NOT_RUN</td>
+<td>라이선스(Sustainable Use) 검토 필요</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Mem0 의미 기억</td>
+<td>mem0ai/mem0</td>
+<td>—</td>
+<td>—</td>
+<td>NOT_RUN</td>
+<td>현재 SQLite FTS5+2-gram 유지</td>
+</tr>
+<tr>
+<td>13</td>
+<td>채팅 UI (assistant-ui)</td>
+<td>assistant-ui/assistant-ui (<code>packages/react-ag-ui</code> 등)</td>
+<td>—</td>
+<td>—</td>
+<td>NOT_RUN</td>
+<td>Phase 6</td>
+</tr>
+<tr>
+<td>14</td>
+<td>개인 비서 UI (OpenDots)</td>
+<td>CopilotKit/OpenDots <code>src/client/ResultPane.tsx</code> (2f2884df) — 구조 이식</td>
+<td><code>apps/web/src/components/ResultPane.tsx</code> + ChatView 우측 패널(결과물/브라우저 탭)</td>
+<td>구조·UX 패턴만 이식(RN→DOM 포팅), 데이터는 자체 <code>/api/threads/:id</code>·<code>/api/browser/preview</code></td>
+<td>ADAPTER_IMPLEMENTED</td>
+<td>채팅 우측 패널에서 결과물 목록·미리보기(이미지/PDF iframe/텍스트/문서 카드)·다운로드·새 탭, 브라우저 탭(4초 갱신). 브라우저에서 결과물 1건 표시·탭 전환·패널 토글 확인(스크린샷 29). OpenDots의 나머지 컴포넌트(Mascot, CallView, SpaceWorkspace 등)는 미이식</td>
+</tr>
+<tr>
+<td>15</td>
+<td>미니앱 생성 (json-render)</td>
+<td>vercel-labs/json-render (de53b44e) — npm <code>@json-render/core@0.24.0</code>, <code>@json-render/react@0.24.0</code> + zod</td>
+<td><code>apps/gateway/src/miniapps.ts</code>(카탈로그·스펙 검증·저장·도구 3종), <code>apps/web/src/miniapps/{catalog,registry}.tsx</code>, <code>MiniAppsView.tsx</code>, 테이블 <code>mini_apps</code>, <code>미니앱</code> 탭 / <code>/api/miniapps*</code></td>
+<td>공식 패키지 + 자체 카탈로그/레지스트리</td>
+<td><strong>LIVE_VERIFIED</strong></td>
+<td>스펙 파싱·렌더링·상태 엔진은 json-render 그대로 사용. 브라우저에서 샘플 앱 렌더(Heading/Card/Checkbox/Progress/Badge) 및 <code>$bindState</code> 체크박스 토글(false,true,false→true,true,false) 확인. 채팅 트리거→<code>create_miniapp</code> 실행→run completed→앱 3요소 저장 확인. 허용 외 컴포넌트(<code>Script</code>)·201요소 스펙 400 거부, 타 사용자 404. 스크린샷 <code>21-miniapp-render.png</code>, 테스트 <code>Phase 7</code></td>
+</tr>
+<tr>
+<td>16</td>
+<td>MCP Apps Host</td>
+<td>modelcontextprotocol/ext-apps <code>examples/basic-host</code></td>
+<td>—</td>
+<td>—</td>
+<td>NOT_RUN</td>
+<td>Phase 8</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Dyad 앱 빌더</td>
+<td>dyad-sh/dyad (<code>src/chat_stream</code>, <code>src/app_run</code>; <code>src/pro</code> 제외)</td>
+<td>—</td>
+<td>—</td>
+<td>NOT_RUN</td>
+<td>Phase 9</td>
+</tr>
+<tr>
+<td>18</td>
+<td>음성 대화</td>
+<td>LiveKit Agents(35ad2fe5, 미연결) 대신 브라우저 Web Speech API로 1차 구현</td>
+<td><code>apps/web/src/voice.ts</code>, <code>Mascot.tsx</code>, ChatView 음성 모드</td>
+<td>자체 구현(브라우저 내장)</td>
+<td>ADAPTER_IMPLEMENTED</td>
+<td>말하기→전송→응답 TTS→자동 재청취 루프를 시뮬레이션 인식기·TTS 스텁으로 검증(recStarts 2, TTS 호출 1). 실제 LiveKit 음성 파이프라인·STT/TTS 서버는 NOT_RUN(LiveKit 서버·키 필요)</td>
+</tr>
+<tr>
+<td>19</td>
+<td>모바일 앱</td>
+<td>OpenFuse <code>apps/mobile</code>, OpenBot <code>mobile/</code>, Expo SDK</td>
+<td>—</td>
+<td>—</td>
+<td>NOT_RUN</td>
+<td>Phase 11</td>
+</tr>
+<tr>
+<td>20</td>
+<td>캐릭터/립싱크</td>
+<td>ChatVRM·AIRI(59f0d408)·three-vrm 미이식</td>
+<td><code>apps/web/src/components/Mascot.tsx</code>(정적 SVG 마스코트)</td>
+<td>자체 정적 아바타(문서의 기본값 허용 범위)</td>
+<td>ADAPTER_IMPLEMENTED</td>
+<td>실행 상태(대기/듣는중/생각중/작업중/확인대기/말하는중/오류)를 마스코트 <code>data-state</code>와 애니메이션으로 표시. VRM/Live2D/립싱크는 NOT_RUN</td>
+</tr>
+<tr>
+<td>21</td>
+<td>전화 대행</td>
+<td>livekit-examples/outbound-caller-python, LiveKit SIP</td>
+<td>—</td>
+<td>—</td>
+<td>NOT_RUN</td>
+<td>Phase 13. 외부 발신은 SIP 계정·승인 필요</td>
+</tr>
+<tr>
+<td>22</td>
+<td>선제 제안·브리핑</td>
+<td>자체 구현 (<code>proactive.ts</code>) — Nod <code>proactivity.ts</code> 미이식</td>
+<td><code>apps/gateway/src/proactive.ts</code></td>
+<td>자체 구현</td>
+<td>ADAPTER_IMPLEMENTED</td>
+<td>규칙 6종·브리핑·10분 스캔 검증(외부 규칙은 연결 시)</td>
+</tr>
+</tbody></table>
+<h2>2. 이번 단계에서 실제로 설치/클론한 것</h2>
+<table>
+<thead>
+<tr>
+<th>저장소</th>
+<th>방식</th>
+<th>커밋 SHA</th>
+<th>라이선스</th>
+<th>디스크</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>vercel-labs/agent-browser</td>
+<td>git clone --depth 1 + npm <code>agent-browser@0.45.1</code></td>
+<td><code>bc164e7293773c52daa7444d79984543099a5c2f</code></td>
+<td>Apache-2.0</td>
+<td>28M</td>
+<td>브라우저 엔진으로 채택·검증</td>
+</tr>
+<tr>
+<td>microsoft/playwright-mcp</td>
+<td>git clone --depth 1</td>
+<td><code>8725bb0ab6791d126c60561ba9c78b2782fe7779</code></td>
+<td>Apache-2.0 (LICENSE 확인)</td>
+<td>508K</td>
+<td>대체 Provider 후보</td>
+</tr>
+<tr>
+<td>openclaw</td>
+<td>blobless+sparse (<code>.local/clone-extra2.sh</code>)</td>
+<td><code>d02a4c2cf99985a979faf5f3ae5676aaf85e8135</code></td>
+<td>MIT</td>
+<td>93M</td>
+<td>packages/agent-core, src/agents 체크아웃</td>
+</tr>
+<tr>
+<td>opendots</td>
+<td>blobless+sparse</td>
+<td><code>2f2884dfddc668e0496c0dc22707843fbc6292e7</code></td>
+<td>LICENSE 확인</td>
+<td>1.1M</td>
+<td>src/</td>
+</tr>
+<tr>
+<td>json-render</td>
+<td>blobless+sparse</td>
+<td><code>de53b44e40a75f3908eac3eac7aa5ef4763c415a</code></td>
+<td>Apache-2.0</td>
+<td>15M</td>
+<td>packages/, examples/</td>
+</tr>
+<tr>
+<td>mcp-apps</td>
+<td>blobless+sparse</td>
+<td><code>26ea01ca58813901c7af92a801b7752ca4ef8537</code></td>
+<td>LICENSE 확인</td>
+<td>7.2M</td>
+<td>examples/</td>
+</tr>
+<tr>
+<td>mastra</td>
+<td>blobless+sparse</td>
+<td><code>4fb41bc3e047ee5b735f7763747c727818a87efa</code></td>
+<td>LICENSE.md 확인</td>
+<td>72M</td>
+<td>packages/core/src</td>
+</tr>
+<tr>
+<td>dyad</td>
+<td>blobless+sparse</td>
+<td><code>ca3dce0861ec211ab7f0c1782ed6d5262a35cd0e</code></td>
+<td>LICENSE 확인(src/pro 제외)</td>
+<td>2.6M</td>
+<td>src/chat_stream, app_run, preview_iframe, prompts</td>
+</tr>
+<tr>
+<td>airi</td>
+<td>blobless+sparse</td>
+<td><code>59f0d40895c02357f71f2c5361e59485204b1fc8</code></td>
+<td>MIT (에셋 별도)</td>
+<td>130M</td>
+<td>packages/, apps/</td>
+</tr>
+<tr>
+<td>livekit-agents</td>
+<td>blobless+sparse</td>
+<td><code>35ad2fe58cfece5de1b05b0d4d8036a86267e4e2</code></td>
+<td>LICENSE 확인</td>
+<td>16M</td>
+<td>livekit-agents/, examples/</td>
+</tr>
+<tr>
+<td>outbound-caller</td>
+<td>blobless+sparse</td>
+<td><code>cee95d2aa56d457db50185b8036510689432b159</code></td>
+<td>MIT</td>
+<td>126K</td>
+<td>agent.py, requirements.txt</td>
+</tr>
+</tbody></table>
+<h2>2-1. 한국어 업무 스킬 (§5-3)</h2>
+<p><code>apps/gateway/src/korean-skills.ts</code>에 한국어 업무 스킬 14종(일일/주간 업무보고, 고객사 진행 상황 보고, 광고 캠페인 관리, 인플루언서 캠페인 관리, 제안서 작성, 회사소개서 작성, 공공입찰 분석, 프로젝트 QA, 개발 작업 보고, Slack 업무 요약, Notion 프로젝트 정리, 콘텐츠 기획, 웹사이트 검수)을 정의하고 <code>POST /api/skills/import-korean</code> / 스킬 화면 버튼으로 사용자 스킬에 추가한다(Nod 스킬의 수집→작성→검증 구조를 따름). 브라우저 UI에서 14개 추가 확인(스크린샷 25). 특정 업체/브랜드 명칭은 사용하지 않음. 상태: <strong>LIVE_VERIFIED</strong>.</p>
+<h2>3. 명령서 20-2 사용자 명령 테스트 상태 (정직 기록)</h2>
+<table>
+<thead>
+<tr>
+<th>명령</th>
+<th>상태</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>연락처 연동 좀</td>
+<td>ADAPTER_IMPLEMENTED</td>
+<td><code>request_connection</code> → 연결 카드 → local_folder 재개 검증. Google 연락처는 OAuth 자격 필요</td>
+</tr>
+<tr>
+<td>이번 주 업무 내역 정리해 줘</td>
+<td>MOCK_VERIFIED (부분)</td>
+<td><code>collect_activity</code> 수집 검증, 실제 LLM 보고서 생성은 OpenRouter 키 없음</td>
+</tr>
+<tr>
+<td>이 웹사이트 들어가서 신청 양식 작성해 줘</td>
+<td>LIVE_VERIFIED (도구 단위)</td>
+<td>browser_open→snapshot→fill→click→wait→screenshot 실제 수행 확인. LLM 자동 오케스트레이션은 키 필요</td>
+</tr>
+<tr>
+<td>지금 진행하고 있는 작업 보여 줘</td>
+<td>구현됨(자체)</td>
+<td>작업 화면·<code>/api/runs</code></td>
+</tr>
+<tr>
+<td>나머지(브라우저 직접 조작 전환, 미니앱 생성/수정, 음성, 캐릭터, 전화, 모바일 연락처, 예약 보고서)</td>
+<td>NOT_RUN</td>
+<td>Phase 2~13 미착수</td>
+</tr>
+</tbody></table>
+<h2>2.0 설계 반영 (2026-12-19, V3_ROADMAP.md)</h2>
+<table>
+<thead>
+<tr>
+<th>후보</th>
+<th>버전/커밋</th>
+<th>상태</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Capability Gateway</td>
+<td>자체 구현 <code>capabilities.ts</code></td>
+<td>IMPLEMENTED + MOCK_VERIFIED (라이브 확인)</td>
+<td>도구 레코드 48개 노출, 문맥 기반 도구 자동 선택, <code>biseo.capabilities_selected</code></td>
+</tr>
+<tr>
+<td>Pi Agent Core</td>
+<td><code>@earendil-works/pi-agent-core</code> 1.10.0 (+ pi-ai/pi-schema 1.10.0)</td>
+<td>SPIKE_DONE (미채택)</td>
+<td><code>.local/pi-spike/spike.mjs</code>로 faux 모델에서 도구 1회+답변: modelCalls 2, toolCalls 1, 이벤트 26, rss 57MB, 9ms. 판단·주의점은 <code>docs/PI_SPIKE.md</code>. pi-ai가 모델 계층 전체(86 deps)를 가져오므로 실 LLM 비교 전까지 기존 Runtime 유지</td>
+</tr>
+<tr>
+<td>assistant-ui</td>
+<td><code>@assistant-ui/react</code> 0.15.43, <code>react-ag-ui</code> 0.1.17</td>
+<td>VERSION_CHECKED (미설치)</td>
+<td>ExternalStoreRuntime/AG-UI 연결은 P3</td>
+</tr>
+<tr>
+<td>MCP Apps (ext-apps)</td>
+<td><code>@modelcontextprotocol/ext-apps</code> 2.2.0</td>
+<td>IMPLEMENTED + BROWSER_VERIFIED</td>
+<td>게이트웨이(<code>/api/mcp/apps*</code>, <code>mcp.ts</code> 발견/리소스/호출) + 웹 렌더러(<code>McpAppsView.tsx</code>, 공식 AppBridge, 포트 4391 샌드박스 프록시 이중 iframe, <code>app-with-deps</code> 번들). fixture 앱으로 도구 입력·결과·초기화 핸드셰이크 렌더 확인(스크린샷 35)</td>
+</tr>
+<tr>
+<td>LiveKit Agents JS</td>
+<td>livekit/agents-js (미클론 버전 확인 필요)</td>
+<td>NOT_RUN</td>
+<td>서버·키 필요</td>
+</tr>
+<tr>
+<td>FFmpeg (host 8.1.1)</td>
+<td><code>ffmpeg</code>/<code>ffprobe</code> CLI</td>
+<td>IMPLEMENTED + LIVE_VERIFIED</td>
+<td><code>apps/gateway/src/media.ts</code>: <code>media_probe</code>/<code>ffmpeg_extract_audio</code>/<code>ffmpeg_trim</code>, 셸 미사용·작업 공간 제한·승인 정책. 실제 영상 생성→probe→추출→자르기 검증</td>
+</tr>
+<tr>
+<td>OpenCode</td>
+<td>npm <code>@opencode-ai/sdk</code>/<code>opencode-ai</code> 1.19.6</td>
+<td>NOT_STARTED (npm 확인만)</td>
+<td>CLI/SDK 미설치, 자동화 인터페이스 검증 필요</td>
+</tr>
+<tr>
+<td>Dyad / ComfyUI / OpenCut / Blender / Onlook</td>
+<td>—</td>
+<td>NOT_STARTED</td>
+<td>공식 API·CLI 존재 여부부터 검증</td>
+</tr>
+</tbody></table>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

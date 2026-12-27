@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>보안 점검 (SECURITY_AUDIT) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link active" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>보안 점검 (SECURITY_AUDIT)</h1>
+<p>대상: 게이트웨이 <code>apps/gateway/src</code> · 방법: 소스 리뷰 + 자동 테스트 <strong>94/94</strong> + 실모델 <code>e2e-security.mjs</code>(9/9)</p>
+<h2>1. 확인된 통제 (증거 있음)</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>구현</th>
+<th>증거</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>경로 탈출</td>
+<td><code>safePath</code>가 resolve·relative 검사, 루트 스스로 허용</td>
+<td><code>core.test.ts</code>, e2e-security 경로 탈출 차단</td>
+</tr>
+<tr>
+<td>심볼릭 링크·정션</td>
+<td><code>safePath</code>가 기존 경로 각 구간과 대상에 <code>lstat</code> 확인</td>
+<td><code>tools.ts:40-61</code>, T13b 실제 정션 생성 차단 테스트</td>
+</tr>
+<tr>
+<td>승인 바인딩</td>
+<td>위험 도구 실행 전 승인 대기, 인수 단위 승인, 1회 결정</td>
+<td><code>runtime.ts</code>, e2e-security 승인/거부</td>
+</tr>
+<tr>
+<td>계정 격리</td>
+<td>스레드·런·이벤트·메시지·승인 교차 접근 404, 타인 승인 결정 400</td>
+<td>e2e-security 9/9</td>
+</tr>
+<tr>
+<td>SSRF</td>
+<td><code>assertPublicUrl</code>(사설 대역·메타데이터·비http 차단, IPv4-mapped IPv6·0/8·100.64/10 포함) + DNS 1회 해석 후 공개 주소를 연결에 고정(<code>resolvePublicAddress</code>·<code>requestPinned</code>) + 수동 리다이렉트 매 홉 재검사 + DNS 실패 시 차단</td>
+<td><code>tools.ts</code>, T38, <code>behavior.test.ts</code> ssrf 테스트</td>
+</tr>
+<tr>
+<td>브라우저 변경 승인</td>
+<td>click·fill·type·press·select·download·upload는 risk=approval, 세션은 사용자별 이름</td>
+<td><code>browser.ts</code>, capability 51목록</td>
+</tr>
+<tr>
+<td>비용 한도</td>
+<td>실행 시작과 매 LLM 호출 전 월 예산 검사</td>
+<td><code>runtime.ts:147,207</code></td>
+</tr>
+<tr>
+<td>반복 실행 감지</td>
+<td><code>repeat-guard.ts</code></td>
+<td>코드 존재</td>
+</tr>
+</tbody></table>
+<h2>2. 미해결·주의 항목</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>등급</th>
+<th>내용</th>
+<th>근거</th>
+<th>조치 방향</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>F-1</td>
+<td>부분 완화</td>
+<td>코드 실행은 Docker 컨테이너(네트워크 없음·루트 읽기 전용) 또는 격리 원격 워커에서만 격리 실행. 격리 수단이 없으면 기본(<code>auto</code>)은 실행 거부. 운영자가 <code>BISEO_SANDBOX=local</code>을 명시한 경우에만 호스트 프로세스로 실행되며 <code>isolated:false</code>로 표기하고, 이때는 <code>BISEO_CODE_EXEC=safe</code>여도 승인 등급 유지</td>
+<td><code>sandbox.ts</code>, <code>tools.ts</code> codeExecRisk</td>
+<td>로컬 모드 잔여 위험은 운영자 책임. 완전 격리를 기본으로 쓰려면 Docker/원격 워커 필요</td>
+</tr>
+<tr>
+<td>F-2</td>
+<td><strong>해결</strong></td>
+<td>SSRF DNS 리바인딩(TOCTOU)</td>
+<td><code>tools.ts</code> <code>resolvePublicAddress</code>(1회 해석·전 주소 공개 검증·실패 시 차단), <code>requestPinned</code>(검증 주소로만 http/https 연결, SNI·Host 유지), 매 홉 재검증</td>
+<td><code>behavior.test.ts</code> ssrf 테스트(사설·mapped IPv6·<code>localhost.</code> DNS 해석 차단·공개 IP 고정), 실네트워크 <code>fetch_url</code>/<code>web_search</code> 동작 확인</td>
+</tr>
+<tr>
+<td>F-3</td>
+<td><strong>해결</strong></td>
+<td>MCP 서버 신뢰 등급</td>
+<td><code>mcp.ts</code> <code>trust</code>(기본 <code>approval</code>, <code>read_only</code>), <code>setMcpServerTrust</code>; <code>PATCH /api/mcp/servers/:id</code>는 소유자만, 감사 로그 <code>mcp.trust</code></td>
+<td><code>read_only</code>여도 <code>readOnlyHint</code> 도구만 <code>safe</code>, 나머지는 <code>approval</code> 유지. <code>core.test.ts</code> Phase 4-3 검증</td>
+</tr>
+<tr>
+<td>F-4</td>
+<td>중간</td>
+<td>외부 OAuth 최소 권한 검증 없음(실계정 미연결)</td>
+<td>providers 정의만 존재</td>
+<td>실제 계정으로 scope 최소화 검증</td>
+</tr>
+<tr>
+<td>F-5</td>
+<td><strong>해결</strong></td>
+<td>MCP Apps 샌드박스 CSP·권한</td>
+<td><code>mcp-apps-csp.ts</code>: 리소스의 csp 선언(<code>connectDomains</code>·<code>resourceDomains</code>·<code>frameDomains</code>·<code>baseUriDomains</code>)에서 도메인만 정규화해 샌드박스 응답 CSP 헤더로 적용. 선언 없으면 <code>connect-src &#39;none&#39;</code>(외부 연결 0), <code>unsafe-eval</code>·스킴 와일드카드 제거. iframe <code>allow</code>는 선언한 권한만 <code>&#39;self&#39;</code>, 나머지 <code>&#39;none&#39;</code></td>
+<td><code>behavior.test.ts</code> mcp app sandbox 테스트(주입 문자열·비로컬 http 거부·헤더 확인) + 실제 4396 포트 응답 헤더 확인. 미니앱은 json-render(임의 코드 없음)</td>
+</tr>
+<tr>
+<td>F-6</td>
+<td><strong>해결</strong></td>
+<td>LLM 호출 전 후 불필요한 예약</td>
+<td><code>models.ts</code> <code>tryReserveBudget</code>/<code>releaseBudget</code>, <code>runtime.ts</code>·<code>subagent.ts</code> 호출부</td>
+<td>동시·병렬 호출 합산이 한도를 넘지 않게 사전 예약, 호출 후 반환. <code>behavior.test.ts</code> 예약·반환·초과 차단 검증</td>
+</tr>
+<tr>
+<td>F-7</td>
+<td><strong>해결</strong></td>
+<td>외부 발신 재시도 중복 방지</td>
+<td><code>idempotency.ts</code>(<code>tool_idempotency</code> 테이블, 인수 해시, 10분 창), <code>runtime.ts</code> 정상·승인 실행 양쪽</td>
+<td>같은 인수 <code>send_telegram</code> 재호출은 실제 발신 없이 캐시 결과 반환. <code>behavior.test.ts</code> 격리·만료 검증</td>
+</tr>
+<tr>
+<td>F-8</td>
+<td><strong>부분 해결</strong></td>
+<td>Subagent 예산</td>
+<td><code>subagent.ts</code> — 부모와 같은 사용자 예산을 상속하고 호출 전 예약</td>
+<td>병렬 하위 작업 합산 초과 차단 완료. 하위 작업 전용 시간 상한(부모 남은 시간 연동)은 미구현</td>
+</tr>
+</tbody></table>
+<h2>3. 보안 테스트 목록 (실행 기준)</h2>
+<ul>
+<li><code>T38</code> SSRF 사설·비http 차단</li>
+<li>browser 어댑터 승인·SSRF·ref 검증</li>
+<li><code>e2e-security.mjs</code>: 교차 사용자 접근(404×5), 남의 승인 결정(400), 거부 후 파일 유지, 승인 후 삭제, <code>../../package.json</code> 차단</li>
+<li>아직 없는 테스트: 리다이렉트→내부망 실서버 시나리오, OAuth scope, DB 마이그레이션 복구</li>
+<li>추가됨(단위): 예산 예약·동시 초과 차단·반환, 외부 발신 중복 캐시·사용자 격리·10분 만료 (<code>behavior.test.ts</code>)</li>
+<li>추가됨(단위): SSRF DNS 고정·사설/mapped IPv6/<code>localhost.</code> 차단 (<code>behavior.test.ts</code> ssrf), MCP 신뢰 등급 4종 (<code>core.test.ts</code> Phase 4-3), MCP 앱 샌드박스 CSP·권한 (<code>behavior.test.ts</code>)</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

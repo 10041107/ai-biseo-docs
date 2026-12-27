@@ -153,6 +153,38 @@
 <li><strong>가입·키 발급 사이트 열기</strong> 링크</li>
 <li>필드 입력(예: Client ID + Client Secret) → 저장</li>
 </ol>
+<h2>채팅 중 필요할 때 요청</h2>
+<p>AI 비서는 대화하다 정보가 없으면 말로 묻지 않고 <strong>입력 카드</strong>를 띄웁니다.</p>
+<ol>
+<li>에이전트가 <code>request_integration</code> 도구로 카드 요청 → 실행이 멈춤(대화는 계속 가능)</li>
+<li>채팅에 아이디·비밀번호(또는 API 키) 입력 카드가 뜸</li>
+<li>사용자가 카드에서 저장 → 자동으로 원래 작업이 이어져 완료</li>
+<li>저장된 값은 <code>fill_integration</code> 도구가 모델에 노출하지 않고 브라우저 입력란에 채움</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>도구</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>list_integrations</code></td>
+<td>연동 목록·저장 여부 확인</td>
+</tr>
+<tr>
+<td><code>get_integration_status</code></td>
+<td>특정 연동의 필드·저장 여부(비밀값 제외)</td>
+</tr>
+<tr>
+<td><code>request_integration</code></td>
+<td>채팅에 입력 카드 표시, 저장 후 자동 재개</td>
+</tr>
+<tr>
+<td><code>fill_integration</code></td>
+<td>저장된 자격증명을 브라우저 입력란에 채움(승인 필요)</td>
+</tr>
+</tbody></table>
 <h2>API</h2>
 <table>
 <thead>

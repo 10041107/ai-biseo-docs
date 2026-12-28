@@ -32,6 +32,18 @@
     </div></aside>
   <main class="content">
     <h1>Changelog</h1>
+<h2>0.6.48b — desktop_open_url: 새 Chrome 창으로 사이트 열기(exe 에 browser_* 가 없을 때 경로)</h2>
+<ul>
+<li><code>desktop_open_url(url)</code> 도구 추가 — Chrome <code>--new-window &lt;url&gt;</code>로 기존 창을 건드리지 않고 새 창에서 연다(http/https만, safe). exe 환경에서 browser_open 대신 이 도구로 &quot;토스 로그인&quot; 같은 요청을 진행</li>
+<li>규칙 17·intent 힌트·service_access_lookup 문구·능력 목록·narration에 desktop_open_url 연결</li>
+</ul>
+<h2>0.6.48 — 웹사이트 로그인·열기는 새 브라우저 창(browser_open)으로, 기존 창 주소창 조작 금지</h2>
+<ul>
+<li><code>intent.ts</code>: &quot;○○ 로그인해줘/열어줘/접속&quot; 요청을 browser intent로 분류하고 browser_open(url) 새 창·desktop_key 주소창 입력 금지 힌트 추가(&quot;토스 로그인해줘&quot;가 AI 비서 화면 검색창에 입력되던 문제)</li>
+<li>규칙 17·<code>service_access_lookup</code> 웹 경로 문구에 &quot;새 브라우저 창에서 열기, 이미 떠 있는 창의 주소창·검색창을 desktop_key/desktop_type으로 조작하지 않는다&quot; 명시</li>
+<li><code>desktop_open_app</code>에 <code>new_window</code> 옵션 추가 — Chrome을 새 창으로 열 수 있음</li>
+<li>테스트: core.test에 토스 로그인 분류·프롬프트·접근 경로 단언 추가</li>
+</ul>
 <h2>0.6.47 — 자율 진행 가드: 떠넘김 답변 자동 재시도·결정론적 반복 감지·위임 실행 승인 생략</h2>
 <ul>
 <li><code>autonomy-guard.ts</code> 신규: <code>detectOffloadRefusal</code>+<code>offloadRetryHint</code>(최종 답변이 &quot;직접 해주세요&quot; 떠넘김이면 도구로 직접 시도하라는 힌트로 최대 2회 재시도, <code>biseo.self_correct</code> 이벤트), <code>observeToolOutcome</code>(같은 오류 2회 nudge·3회 stop, 같은 결과 3회 nudge·4회 stop), <code>isAutonomousTurn</code></li>

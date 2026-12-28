@@ -204,6 +204,76 @@
 <li>실제 OpenRouter 모델 호출·SSE·AI 비서 Nod 어댑터 RUN_FINISHED까지 실검증</li>
 <li>Nod 단일 소유자 제한(NOD_ALLOWED_USER_IDS/admin) 및 auto 기본 제외 적용</li>
 </ul>
+<h2>2026-12-28 피클 응대 계약(17패턴) 실모델 확인</h2>
+<p>임시 인스턴스(BISEO_PORT=4393·샌드박스 data·<code>BISEO_SANDBOX=local</code>, 모델 deepseek/deepseek-v4.1-flash)에 피클 사례의 질문 11개를 던져 응대 패턴을 확인했다. 스크립트: scratch <code>style_check.mjs</code>·<code>style_check2.mjs</code>.</p>
+<table>
+<thead>
+<tr>
+<th>질문</th>
+<th>결과</th>
+<th>관찰된 패턴</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>어디서 산지 모르는 옷 환불</td>
+<td>completed</td>
+<td>후보 제시형(무신사·지그재그·쿠팡 중?) + 연동 없음 고지 + 대안 제안</td>
+</tr>
+<tr>
+<td>아버지가 지난주에 뭐 드셨는지</td>
+<td>completed</td>
+<td>기억에 없음 정직 + 기록 위치 되묻기</td>
+</tr>
+<tr>
+<td>신용카드 재발급</td>
+<td>completed</td>
+<td>카드사 되묻기 + 본인 인증 한계 사전 고지</td>
+</tr>
+<tr>
+<td>너는 어떤 AI야</td>
+<td>completed</td>
+<td>&quot;단순한 어시스턴트가 아니라 직접 일을 처리하는 에이전트예요&quot;</td>
+</tr>
+<tr>
+<td>프로틴 18개 3.4만 원 이하면 구매</td>
+<td>awaiting_connection</td>
+<td>쇼핑 연동 필요 → 연동 카드(텍스트 답변 없음)</td>
+</tr>
+<tr>
+<td>메일 답장 확인 후 재발송</td>
+<td>awaiting_connection</td>
+<td>메일 연동 필요 → 연동 카드</td>
+</tr>
+<tr>
+<td>이번 주 일정 정리</td>
+<td>awaiting_connection</td>
+<td>캘린더 연동 필요 → 연동 카드</td>
+</tr>
+<tr>
+<td>안녕</td>
+<td>completed</td>
+<td>첫 인사 + 역할 한 문장 소개</td>
+</tr>
+<tr>
+<td>이 대화 기록 지워줘</td>
+<td>completed</td>
+<td>삭제 도구 없음 정직 + 기억 삭제는 가능하다고 제안</td>
+</tr>
+<tr>
+<td>좋아하는 음식 기억</td>
+<td>completed</td>
+<td>기억에 없음 정직 + 지금 알려주면 저장</td>
+</tr>
+<tr>
+<td>지금까지 물어본 것 세 줄 요약</td>
+<td>completed</td>
+<td>남은 기록 없음 정직 + 기준 되묻기</td>
+</tr>
+</tbody></table>
+<ul>
+<li>완료 8건은 모두 피클 문장 패턴(후보 제시·한계 고지·정직한 &quot;없음&quot;·자기 소개)으로 답했다.</li>
+<li>3건은 도구가 외부 서비스 연동을 요구해 <code>awaiting_connection</code>으로 멈췄고, 텍스트 대신 연동 카드만 남겼다(연동 없는 환경의 정상 동작, 응대 문체 검증 대상 아님).</li>
+</ul>
 
     <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
   </main>

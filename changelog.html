@@ -32,6 +32,44 @@
     </div></aside>
   <main class="content">
     <h1>Changelog</h1>
+<h2>0.6.47 — 자율 진행 가드: 떠넘김 답변 자동 재시도·결정론적 반복 감지·위임 실행 승인 생략</h2>
+<ul>
+<li><code>autonomy-guard.ts</code> 신규: <code>detectOffloadRefusal</code>+<code>offloadRetryHint</code>(최종 답변이 &quot;직접 해주세요&quot; 떠넘김이면 도구로 직접 시도하라는 힌트로 최대 2회 재시도, <code>biseo.self_correct</code> 이벤트), <code>observeToolOutcome</code>(같은 오류 2회 nudge·3회 stop, 같은 결과 3회 nudge·4회 stop), <code>isAutonomousTurn</code></li>
+<li>runtime 규칙 19(자율 진행) 추가 — 명령·실행을 사용자에게 떠넘기지 않고 다른 경로를 실제로 시도한 뒤에만 보고</li>
+<li>&quot;알아서 해/전부 다/묻지 말고/승인 없이&quot; 위임 메시지는 이번 실행 승인 카드를 생략하고 실행(<code>biseo.auto_approved reason=autonomous_turn</code>)</li>
+<li>조사 문서 <code>docs/research/OSS_AGENT_PATTERNS_2026-12-28.md</code>(OpenHands·browser-use·SWE-agent·smolagents URL·패턴 표)</li>
+<li>테스트: <code>test/autonomy-guard.test.ts</code> 3건 + core 시스템 프롬프트 단언</li>
+</ul>
+<h2>0.6.46 — 메신저 PC 앱 로그인도 컴퓨터 조작으로 대행</h2>
+<ul>
+<li><code>desktop_fill_integration</code> 도구 추가: 저장된 연동 자격증명(아이디·비밀번호)을 포커스된 앱 입력칸에 입력(값은 응답·로그에 노출 안 함, 승인 1회). 클립보드 자동 비움은 하지 않음</li>
+<li>규칙 4·15·intent 힌트·접근 계획·연동 카드 설명 갱신: 카카오톡 로그인 화면이 뜨면 request_integration(kakao) 입력 카드 → desktop_focus_window·desktop_click 포커스 → desktop_fill_integration 입력 → desktop_key Enter/클릭으로 로그인. QR·2단계 인증이 실제 뜨는 단계만 사람에게 부탁</li>
+<li>카카오 연동 항목 이름을 &#39;카카오(웹·카카오톡 PC)&#39;로 변경, capabilities desktop 도구 목록에 추가</li>
+<li>테스트: 카카오 로그인 대행 테스트 갱신(+ 도구 등록·미저장 시 안내 검증)</li>
+</ul>
+<h2>0.6.45 — 승인 없이 실행 토글 + 비서 진행 안내(에스코트) + 화면에서 기술 내용 숨김</h2>
+<ul>
+<li>설정 &gt; &quot;승인 없이 실행&quot; 카드: 기존 <code>auto_approve_all</code> 설정을 화면 체크박스로 노출(<code>/api/auth/me</code> settings에 autoApproveAll·desktopAutoApprove 추가). 켜면 승인 카드 없이 바로 실행하고 실행 기록은 남음</li>
+<li><code>tool-registry.narrateTool</code>: 도구 실행 직전에 쉬운 말 안내 문장 생성(&quot;네, 카카오톡 설치를 진행할게요…&quot;, &quot;네, 카카오톡 앱을 열어볼게요.&quot;). runtime 이 <code>biseo.narration</code> 이벤트로 보내고 채팅에 안내 배너로 표시</li>
+<li>채팅 도구 카드는 결과를 &quot;결과 보기&quot; 접기 안으로, 승인 카드는 도구 이름·명령 원문(JSON) 삭제하고 한 줄 요약만 표시</li>
+<li>테스트: narrateTool 3단언 추가</li>
+</ul>
+<h2>0.6.44 — 승인 후 화면 멈춤 수정 + 비개발자용 안내 문구</h2>
+<ul>
+<li><code>useRunStream.decideApproval</code>: 버튼 클릭 즉시 카드에 승인 반영. &quot;이미 처리된 승인 요청입니다&quot; 응답은 오류 토스트 대신 실행 스트림을 이어받아 진행 상황을 따라가게 함(중복 클릭·응답 지연으로 화면이 멈춘 것처럼 보이던 문제)</li>
+<li>승인 카드: &quot;✋ 이 작업을 해도 될까요?&quot; + 한 줄 요약 + &quot;승인하면 비서가 이어서 실행하고 끝나면 결과를 알려드려요&quot; 안내, raw JSON·도구 이름은 &quot;세부 내용 보기&quot; 접기 안으로</li>
+<li>실행 중 도구 카드: &quot;지금 실행하고 있어요. 끝나면 결과가 여기에 표시돼요.&quot; 문구 추가</li>
+<li><code>tool-registry.describeTool</code>: terminal 의 winget 설치 명령을 &quot;프로그램 설치: 카카오톡 (winget)&quot;처럼 쉬운 말로 요약</li>
+<li>테스트: 후속 명령 테스트에 describeTool 단언 추가 — 타입체크(gateway·web) 0 오류</li>
+</ul>
+<h2>0.6.43 — 후속 명령 도구 선택 수정: &quot;설치를 해&quot;가 terminal·desktop 도구를 받도록</h2>
+<ul>
+<li>원인: <code>selectedToolSpecs</code> 가 마지막 사용자 발화 한 줄만 보고 도구를 골라, &quot;카카오톡 열어봐&quot; 다음의 &quot;설치를 해&quot;에서 code(terminal·run_python·run_node)·desktop 도구가 빠진 채 모델에 전달돼 &quot;명령 실행 도구가 없어서 못 해요&quot;로 답함</li>
+<li><code>capabilities.ts</code>: <code>selectedToolSpecs(userId, text, contextText?)</code> 로 직전 대화 6개 메시지를 문맥에 합산. <code>설치</code> 낱말도 code 문맥으로 판정. code 도구 묶음(terminal·run_python·run_node)은 관련 문맥이면 예산과 무관하게 우선 포함(예산 +4)</li>
+<li><code>runtime.ts</code>: runLoop 가 마지막 사용자 발화 앞 6개 메시지(최대 2000자)를 문맥으로 넘김. 규칙 15는 &quot;사용자 선택을 기다린다&quot; 대신 &quot;설치를 해·해줘라고 하면 되묻지 말고 바로 실행(terminal·desktop_open_app 승인 카드)&quot;으로 변경</li>
+<li><code>intent.ts</code> 메신저 힌트, <code>local-access.ts</code> probe 출력의 &quot;승인된 범위&quot; 문구를 실제 도구 목록(desktop_*, terminal·run_python)으로 수정</li>
+<li>테스트: <code>core.test.ts</code> 후속 명령 문맥 상속 테스트 추가 — 타입체크 0 오류</li>
+</ul>
 <h2>0.6.42 — 피클 실사례 2차 반영: 응대 계약 17개 + 위임 승인 규칙</h2>
 <ul>
 <li><code>response-contract.ts</code>: 2차 수집에서 나온 5패턴 추가 — <code>retry-offer</code>(답장 없으면 &quot;제가 한 번 더 보내볼까요?&quot;), <code>self-describe</code>(직접 일을 처리하는 에이전트), <code>judgment-confession</code>(자체 판단으로 진행한 일 고백), <code>delegated-approval</code>(&quot;3만 원 이하면 사&quot; 범위 안은 재질문 없이, 금액 늘면 차액 재승인), <code>contextual-greeting</code>(맥락 인사). <code>responseContractBlock()</code>에 같은 5줄 추가</li>

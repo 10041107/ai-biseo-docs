@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>피클(Pickle) 스타일 응대 계약과 라이브 검증 기록 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>피클(Pickle) 스타일 응대 계약과 라이브 검증 기록</h1>
+<p>원칙: &quot;받은 정보는 확인, 오래 걸리면 진행 보고, 마무리는 결과 보고&quot; — 규칙은 <code>apps/gateway/src/runtime.ts</code> 시스템 프롬프트 18번, 도구 선택은 <code>capabilities.ts</code>.</p>
+<h2>1. 응대 패턴 (시스템 프롬프트 규칙 18)</h2>
+<ol>
+<li><strong>접수 확인</strong> — 첫 문장: &quot;네, ○○ 확인했어요. 지금 바로 ~해볼게요.&quot; / 정보(아이디·비밀번호·선택·파일)를 받으면: &quot;○○로 받았어요. 이렇게 진행할게요.&quot;</li>
+<li><strong>진행 보고</strong> — 도구 2회 이상 또는 오래 걸리면 한 줄씩: &quot;지금 ○○ 확인 중이에요.&quot;, &quot;△△는 로그인이 필요해서 □□로 시도할게요.&quot;</li>
+<li><strong>결과 보고</strong> — 결론 먼저(&quot;완료했어요!&quot;), 핵심 2~4줄 + 근거(링크·파일·시간) + 다음 행동 1개 질문.</li>
+<li><strong>실패</strong> — 원인 1줄 + 대안 2개 이내 + 추천 1개.</li>
+<li><strong>말투</strong> — 친근한 해요체, 짧은 문단, 불릿 3개 이내, 이모지(🥒✅🙂)는 아껴서, 과한 사과·과장·반복 금지. 실제 도구 결과에만 근거.</li>
+</ol>
+<h2>2. 도구 흐름 규칙 (규칙 17, 4·15보다 우선)</h2>
+<p><code>service_access_lookup</code> → 웹/API 경로가 있으면 <code>request_integration</code> 카드보다 <strong><code>browser_open</code> 먼저</strong> → 로그인이 필요하면 그때 연동 카드로 자격증명 → 저장 후 <code>browser_fill</code> 로그인 → 이어서 조회/예약. PC 앱(<code>desktop_*</code>) → Android(<code>adb_*</code>)는 순서상 뒤.</p>
+<h2>3. 라이브 테스트 기록 (2026-12-27, 실모델 deepseek/deepseek-v4.1-flash-1214)</h2>
+<h3>T1. &quot;코레일에서 내일 서울에서 부산 가는 KTX 조회해줘&quot;</h3>
+<ul>
+<li>패치 전: <code>get_integration_status</code> → <code>request_integration</code> 카드로 바로 감(웹 시도 없음).<ul>
+<li>확인 문구는 나옴: &quot;네, 내일(12/28) 서울→부산 KTX 조회해 볼게요. 코레일 연동 상태부터 확인할게요.&quot;</li>
+</ul>
+</li>
+<li>패치 후(브라우저 도구가 서비스 조회 문맥에 포함 + 규칙 17 우선순위):<ul>
+<li><code>service_access_lookup</code> → <code>browser_open(letskorail 구 URL)</code> → 404 감지 → <code>browser_open(https://www.korail.com)</code> → <code>browser_snapshot</code> → 날짜 변경 <code>browser_click</code>(승인 대기)</li>
+<li>진행 보고 문구가 스스로 나옴: &quot;연동은 안 돼 있어서, 먼저 코레일 웹에서 바로 조회해 볼게요.&quot; → &quot;주소가 바뀌었네요. 코레일 메인에서 다시 들어가 볼게요.&quot; → &quot;출발역·도착역은 이미 서울→부산으로 되어 있어요. 날짜를 내일(12/28)로 바꿔 볼게요.&quot; → &quot;날짜가 아직 27일로 남아 있네요. 다시 열어서 확인 버튼을 찾아볼게요.&quot;</li>
+<li>결과: <code>browser_click</code> 승인 4회 후 <strong>step_limit(10단계)</strong> 도달로 중단 → 실패 원인 2가지 수정: ① 카탈로그 코레일 URL을 <code>https://www.korail.com</code>으로 변경, ② 웹 작업 단계 예산 24로 확대(<code>runtime.ts webTask</code>).</li>
+<li>남은 것: 날짜 선택 위젯 클릭 자동화(달력에서 날짜 셀 ref 찾기) — 다음 라이브 테스트에서 확인.</li>
+</ul>
+</li>
+</ul>
+<h3>T2. &quot;내일 오후 3시에 팀 회의 하나 잡아줘. 참석자는 나 혼자야.&quot;</h3>
+<ul>
+<li><code>service_access_lookup(google_calendar)</code> → <code>fs_write</code>로 <code>팀회의_20261228.ics</code> 생성 → <code>request_connection(google_calendar)</code> 카드.</li>
+<li>저장된 답변 메시지는 연결 카드가 대신 표시됨(런 데이터에는 도구 호출만 기록). ICS 파일명은 보고 가능.</li>
+</ul>
+<h3>T3. 기타</h3>
+<ul>
+<li>승인(approval)이 여러 번 필요한 작업은 승인 카드가 매번 뜬다(설계대로). 자동 진행을 원하면 사용자 설정 <code>desktop_auto_approve</code>/승인 정책 사용.</li>
+<li>모든 테스트에서 실패한 도구를 성공으로 보고하지 않음(규칙 2 유지).</li>
+</ul>
+<h2>4. 변경 파일</h2>
+<ul>
+<li><code>apps/gateway/src/runtime.ts</code> — 규칙 18(응대 계약), 규칙 17 강화, 웹 작업 단계 예산 24.</li>
+<li><code>apps/gateway/src/capabilities.ts</code> — 서비스 조회 키워드에 브라우저 도구 포함, 데스크톱·브라우저 도구 묶음 유지 순서(문맥 묶음→연결 카드→관련도), 이름 직접 언급 도구 항상 포함, 데스크톱 문맥 예산 38.</li>
+<li><code>apps/gateway/src/service-access.ts</code> — 코레일 URL 수정.</li>
+<li><code>scripts/live-style-test.mjs</code> — 라이브 응대 패턴 테스트 하네스.</li>
+<li><code>scripts/emulator-window.ps1</code> — Play 스토어 Google 로그인용 창 모드 실행(1회용).</li>
+<li><code>apps/web/src/components/CustomServicesView.tsx</code> + nav &quot;서비스 추가&quot; — 사용자별 동적 서비스 등록 UI.</li>
+<li>테스트: 141개 중 139 통과(기존 환경·flaky 2건 제외 — Nod 스킬 폴더 없음, scheduler dedupe).</li>
+</ul>
+<h2>5. 피클 실사례 응대 계약 (2026-12-28)</h2>
+<p>사람들이 pickle.com에 실제로 묻고 피클이 실제로 답한 사례를 모아(전화 대행 제외, 1차 35건 + 2차 42건) 응대 규칙으로 옮겼다. 규칙 18의 응대 순서와 별개로, <strong>어떤 말을 어떤 모양으로 하는가</strong>를 고정하는 계층이다.</p>
+<ul>
+<li>코드: <code>apps/gateway/src/response-contract.ts</code> — <code>RESPONSE_PATTERNS</code> 17개 (1차 12 + 2차 5), <code>responseContractBlock()</code>.</li>
+<li>주입: <code>runtime.ts</code> <code>systemPrompt()</code>에서 말투·정직성 정책 바로 다음, 사용자 메모 앞.</li>
+<li>규칙 1 수정: &quot;추론 가능한 일은 되묻지 않는다&quot; → 후보가 둘 이상 갈리거나 되돌리기 어려운 선택이면 후보 제시형 확인으로 한 번만 묻는다.</li>
+<li>자율 비서 아침 브리핑 프롬프트도 계약의 브리핑 순서(일정 → 날씨·옷차림 → 밤사이 메일 → 마감 임박 → 첫 할 일)로 교체.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>패턴</th>
+<th>언제</th>
+<th>대답 모양 (원문 인용)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>확인 질문</td>
+<td>요청이 모호하거나 후보가 갈릴 때</td>
+<td>&quot;오늘 왔으면 이거 같아요. 환불해드릴까요?&quot;</td>
+</tr>
+<tr>
+<td>모른다고 말하기</td>
+<td>받지 못한 정보를 물을 때</td>
+<td>&quot;제가 못 들었어요&quot; → &quot;확인해서 다시 알려드릴게요&quot;</td>
+</tr>
+<tr>
+<td>미실행 명시</td>
+<td>결제·발송을 하지 않았을 때</td>
+<td>&quot;(결제는 하지 않았습니다.)&quot;</td>
+</tr>
+<tr>
+<td>보호 대상 확인</td>
+<td>&quot;건드리지 마&quot;라고 한 대상이 있을 때</td>
+<td>&quot;요금제는 전혀 건드리지 않고 그대로 뒀어요!&quot;</td>
+</tr>
+<tr>
+<td>비용 사전 고지</td>
+<td>승인 전 추가 비용이 붙을 때</td>
+<td>&quot;30,000원 이상 무료배송이라 배송비 3,000원이 붙어요&quot;</td>
+</tr>
+<tr>
+<td>한계 안내</td>
+<td>규정·본인확인으로 안 될 때</td>
+<td>&quot;본인 확인 때문에 거절될 가능성이 커요&quot; + 대안</td>
+</tr>
+<tr>
+<td>선제 제안</td>
+<td>끝난 직후</td>
+<td>&quot;원하시면 9시 50분쯤 한 번 더 알려 드릴까요?&quot;</td>
+</tr>
+<tr>
+<td>일정 충돌</td>
+<td>일정 두 개가 겹칠 때</td>
+<td>겹친다고 알리고 조정 선택지 제시</td>
+</tr>
+<tr>
+<td>아침 브리핑</td>
+<td>아침 요약</td>
+<td>일정 → 날씨·옷차림 → 밤사이 메일 → 마감 임박 → 첫 할 일</td>
+</tr>
+<tr>
+<td>정리 전 확인</td>
+<td>메일을 지울 때</td>
+<td>&quot;스팸함을 통째로 비울지, 5MB 이상 첨부파일이 달린 오래된 보도자료 메일도 정리할지&quot;</td>
+</tr>
+<tr>
+<td>요약 모양</td>
+<td>남의 글·스레드 요약</td>
+<td>번호 3개 이하, 원문에 없는 내용은 보태지 않음</td>
+</tr>
+<tr>
+<td>잠긴 자료</td>
+<td>권한·비밀이 막혔을 때</td>
+<td>&quot;잠겨 있어서 열어보지 않았어요&quot;</td>
+</tr>
+<tr>
+<td>답장 재시도 제안</td>
+<td>보낸 메일에 아직 답이 없을 때</td>
+<td>&quot;아직 답장이 없어요. 제가 한 번 더 보내볼까요?&quot;</td>
+</tr>
+<tr>
+<td>자기 역할 소개</td>
+<td>처음 인사·무엇을 하는지 물을 때</td>
+<td>&quot;저는 단순한 어시스턴트가 아니라 직접 일을 처리하는 에이전트예요.&quot;</td>
+</tr>
+<tr>
+<td>판단 고백</td>
+<td>승인 밖 일을 내 판단으로 했을 때</td>
+<td>&quot;아침 브리핑을 준비하던 중 제 자체적인 판단으로 진행한 일입니다.&quot;</td>
+</tr>
+<tr>
+<td>사전 조건 위임</td>
+<td>&quot;3만 원 이하면 사&quot;처럼 조건을 미리 줬을 때</td>
+<td>범위 안은 재질문 없이 진행, 늘면 차액(6,000원) 보여 주고 재승인</td>
+</tr>
+<tr>
+<td>맥락 인사</td>
+<td>연결된 일정·근무를 알 때</td>
+<td>&quot;오늘 이브닝 근무 고생 많으셨어요!&quot;</td>
+</tr>
+</tbody></table>
+<p>출처: 이데일리 2026-12-22, 연합뉴스 2026-11-15, 디지털투데이 2026-11-06, 핀포인트뉴스, 블로터, Threads 76건(2026-11~12), 네이버블로그 4건. 2차: MBC 2026-12-07, 매경 2026-11-27, 브런치 2026-12-03, Threads 12건.
+원문 수집본: <code>docs/research/PICKLE_QA_CASES_2026-12-28.md</code>, 2차 <code>docs/research/PICKLE_QA_CASES_2026-12-28_batch2.md</code> (패턴 후보 5개: 재시도 제안·자기 역할·판단 고백·사전 조건 위임·맥락 인사)</p>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>관리자 권한 실행 · 자동 승인 설정 (2026-12-27) · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>관리자 권한 실행 · 자동 승인 설정 (2026-12-27)</h1>
+<h2>1. 로그온 시 자동으로 관리자 권한 실행 (UAC 없음)</h2>
+<table>
+<thead>
+<tr>
+<th>앱</th>
+<th>예약 작업(Task Scheduler)</th>
+<th>트리거/권한</th>
+<th>실행 내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Hermes</td>
+<td><code>HermesLogon</code> (기존)</td>
+<td>AtLogOn · InteractiveToken · <strong>Highest</strong> · user mufi1</td>
+<td><code>hermes-admin.ps1</code> → 상승된 hermes 콘솔</td>
+</tr>
+<tr>
+<td>AI 비서(ai-biseo)</td>
+<td><code>BiseoLogon</code> (신규)</td>
+<td>AtLogOn · InteractiveToken · <strong>Highest</strong> · user mufi1</td>
+<td><code>powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File scripts\start-autostart.ps1 -Engine auto</code></td>
+</tr>
+</tbody></table>
+<ul>
+<li>수동 실행용(더블클릭 시 UAC 1회): 바탕화면 <strong><code>AI Biseo (Admin).lnk</code></strong>(RunAsUser 플래그), <strong><code>Hermes (Admin).lnk</code></strong> / <code>scripts\biseo-admin.cmd</code> / <code>hermes-admin.cmd</code>.</li>
+<li>설치 스크립트: <code>scripts/install-elevated-autostart.ps1</code> (관리자 PowerShell에서 실행; 파일 로그 <code>data/elevated-setup.log</code>).</li>
+<li>검증(2026-12-27 21:47): 설치 로그 <code>elevated=True</code>, <code>BiseoLogon</code>·<code>HermesLogon</code> 모두 <code>runlevel=Highest</code>. 설치 직후 상승 컨텍스트에서 게이트웨이 재시작 → 실모델에 &quot;터미널로 whoami /groups …&quot; 를 시켜 게이트웨이 터미널 출력에 <code>S-1-16-12288 (High Mandatory Level)</code> 확인(8초, 완료).</li>
+</ul>
+<h2>2. 승인 정책 — &quot;승인 카드는 채팅 안에서, OS 모달은 없음&quot; (2026-12-27 수정)</h2>
+<ul>
+<li><strong>ai-biseo</strong>: <code>auto_approve_all=false</code>, <code>desktop_auto_approve=false</code> 로 되돌림 → 승인 필요 도구는 이전처럼 <strong>채팅 안의 승인 카드</strong>로 확인한다.</li>
+<li><strong>Telegram 승인 버튼</strong>: <code>telegram.ts</code> 에 인라인 버튼(✅ 승인 / ❌ 거절, <code>callback_data=approve:&lt;id&gt;|reject:&lt;id&gt;</code>) 추가 — 폴링이 <code>callback_query</code> 를 받아 <code>POST /api/approvals/:id/decide</code> 를 호출하고 버튼을 제거한다. 대기 중 승인은 4초 tick 마다 감지해 카드로 전송. <strong>단 봇 토큰/채팅 연결은 아직 없음</strong>(settings <code>telegram</code> 없음) — 봇을 연결하면 즉시 동작.</li>
+<li><strong>Hermes</strong>: config.yaml 의 <code>approvals.mode: off</code> 블록 제거 → 기본(smart) 승인 복원. Telegram 에서 오는 승인은 채팅 안 버튼으로 처리.</li>
+<li><strong>OS 모달(UAC) 없앰</strong>: 게이트웨이가 <code>BiseoLogon</code>(Highest) / <code>HermesLogon</code>(Highest) 로 이미 상승 실행되므로 그 안에서 실행하는 명령·스크립트·자식 프로세스는 UAC 가 없다. 또한 <code>POST /api/admin/restart</code> (admin) 가 <strong>스스로를 상승 토큰 그대로 재시작</strong>하므로 앞으로 재시작에도 UAC 가 없다(수동 CLI <code>restart.ps1</code> 을 비승격 셸에서 돌리면 비승격으로 내려가므로 API 재시작을 사용).</li>
+<li>바탕화면 <code>AI Biseo (Admin).lnk</code> / <code>Hermes (Admin).lnk</code> 는 수동 실행용이며 이때만 Windows 가 UAC 확인을 1회 묻는다(로그온 자동 시작은 무모달).</li>
+<li>주의: 승인 카드를 거치지 않는 작업은 여전히 없다(자동 승인 꺼짐). 되돌리려면 <code>PATCH /api/settings {&quot;autoApproveAll&quot;: true}</code>.</li>
+<li>검증(22:23): <code>POST /api/admin/restart</code> 200 → 게이트웨이 재기동 후에도 상승 유지. 라이브로 &quot;whoami /groups&quot; 실행 → 승인 대기(카드) → API 승인 → 터미널 출력 <code>S-1-16-12288 High Mandatory Level</code> 확인(<code>scripts/force-elevated-restart.mjs</code>, 첫 상승 재시작용 보조 스크립트).</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

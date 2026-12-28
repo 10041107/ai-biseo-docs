@@ -32,6 +32,89 @@
     </div></aside>
   <main class="content">
     <h1>Changelog</h1>
+<h2>0.6.42 — 피클 실사례 2차 반영: 응대 계약 17개 + 위임 승인 규칙</h2>
+<ul>
+<li><code>response-contract.ts</code>: 2차 수집에서 나온 5패턴 추가 — <code>retry-offer</code>(답장 없으면 &quot;제가 한 번 더 보내볼까요?&quot;), <code>self-describe</code>(직접 일을 처리하는 에이전트), <code>judgment-confession</code>(자체 판단으로 진행한 일 고백), <code>delegated-approval</code>(&quot;3만 원 이하면 사&quot; 범위 안은 재질문 없이, 금액 늘면 차액 재승인), <code>contextual-greeting</code>(맥락 인사). <code>responseContractBlock()</code>에 같은 5줄 추가</li>
+<li><code>runtime.ts</code> 규칙 11: 사전 조건 범위 안은 재질문 없이 진행·조건 밖/금액 증가 시 차액 재승인·넓은 위임의 자동 결제 위험 안내 문장 추가. 규칙 18: 첫 대화 자기 소개, 답장 재시도 확인, 판단 고백을 ⑥⑦로 추가</li>
+<li>테스트: <code>behavior.test.ts</code> 계약 테스트 17개·예문 6개 단언 추가, <code>core.test.ts</code> 시스템 프롬프트 단언 3개 추가 — 전체 159/159 통과, 타입체크 0 오류</li>
+<li>문서: <code>RESPONSE_STYLE.md</code> 5절 패턴 표 5행추가, <code>PICKLE_ALIGNMENT.md</code> 5절 갱신</li>
+</ul>
+<h2>0.6.41 — 피클 실사례 2차 수집 (문서)</h2>
+<ul>
+<li><code>docs/research/PICKLE_QA_CASES_2026-12-28_batch2.md</code>: 새 사례 42건(기사 2·블로그 4·Threads 12 출처, 2026-12-28). 1차와 같은 원칙으로 전화 대행 제외(승인 없는 전화 사고 1건만 안전 항목)</li>
+<li>새로 보인 대답 원문: &quot;장바구니에 담아둘까요, 결제 직전까지 세팅해드릴까요?&quot; · &quot;제가 한 번 더 보내볼까요?&quot; · &quot;아침 브리핑을 준비하던 중 제 자체적인 판단으로 진행한 일입니다.&quot; · &quot;오늘 이브닝 근무 고생 많으셨어요!&quot; · &quot;죄송해요! 통화중이에요!&quot;</li>
+<li>응대 계약 12개에 없는 패턴 후보 5개 정리(retry-offer, self-describe, judgment-confession, delegated-approval, contextual-greeting) — 코드 반영은 아직 안 함</li>
+<li><code>docs/RESPONSE_STYLE.md</code> 5절 출처 줄에 2차 수집본·패턴 후보 연결. 코드 변경 없음</li>
+</ul>
+<h2>0.6.40 — 피클 실사례 응대 계약 반영 (전화 대행 제외)</h2>
+<ul>
+<li><code>apps/gateway/src/response-contract.ts</code> 신설: 사람들이 피클에게 실제로 받은 대답 35건(Threads 76건·네이버블로그·언론기사 5종, 2026-12-28 수집)에서 뽑은 응답 패턴 12개와 <code>responseContractBlock()</code></li>
+<li><code>runtime.ts</code> 시스템 프롬프트: 말투·정직성 정책 다음에 응대 계약 블록 주입. 규칙 1의 &quot;되묻지 않는다&quot;를 후보 제시형 확인 허용으로 조정</li>
+<li><code>autopilot.ts</code> 아침 브리핑 프롬프트를 계약의 순서(일정 → 날씨·옷차림 → 밤사이 메일 → 마감 임박 → 첫 할 일, 일정 겹침 조정 제안)로 교체</li>
+<li>테스트: <code>behavior.test.ts</code> 응대 계약 1건 추가, <code>core.test.ts</code> 시스템 프롬프트 계약 단언 추가 — 전체 159/159 통과, 타입체크 0 오류</li>
+</ul>
+<h2>0.6.39 — 카카오톡 연동 요청 응답 개선</h2>
+<ul>
+<li><code>카카오톡 연동해줘</code> 요청에서 카카오 계정 입력 카드를 먼저 띄우던 흐름 수정: 메신저 PC 앱은 자격증명 카드 대상이 아니라고 시스템 규칙·의도 힌트에 명시</li>
+<li>설치가 없으면 현재 상태를 한두 문장으로 설명하고 PC 앱 설치(공식 사이트·winget), <code>desktop_open_app</code> 승인 카드, Android 에뮬레이터 경로를 제시한 뒤 선택을 기다림</li>
+<li>카카오톡은 메시지 조회 공개 API가 없고 PC 앱은 QR·2단계 인증 로그인임을 안내. <code>kakao</code> 연동 항목은 &#39;카카오(웹)&#39;로 명확화</li>
+<li>실모델 재검증: 입력 카드 없이 설명+세 가지 경로+추천을 담은 답변 생성 확인. 전체 테스트 158/158 통과</li>
+</ul>
+<h2>0.6.38 — exe 재빌드·더블클릭 전체 실행 검증</h2>
+<ul>
+<li>최신 V7 코드로 단일 exe 재빌드(113MB)·설치용 zip 재생성</li>
+<li>저장소 밖 빈 폴더에서 환경변수 없이 기본 실행(더블클릭과 동일) → 정적 자산·첫 설정·인증·주요 API·미설정 안내 정상</li>
+<li>같은 exe·데이터로 모의 엔진 재시작 후 채팅 도구 호출·승인 흐름·장기 목표·회고·작업 검증·예약·연동 마스킹 저장 확인</li>
+<li>헤드리스 UI 검증 6종 및 간단 8 + 고급 21개 메뉴 전수 순회(콘솔 오류 0) 통과</li>
+<li><code>verify-workmap.mjs</code>·<code>verify-miniapp.mjs</code>가 고급 기능 토글(<code>app_advanced</code>)을 켠 뒤 메뉴를 찾도록 보정</li>
+</ul>
+<h2>0.6.37 — V7 권한 브로커 실행 엔진 통합 + 샌드박스 격리 실검증</h2>
+<ul>
+<li>실행 엔진(runtime)이 모든 도구 호출 전에 <code>v7/permissions.ts</code> 권한 브로커를 거친다: 도구를 L0~L5로 분류해 접근 원장(<code>access_ledger</code>)에 기록, L5는 거부(실행하지 않고 모델에 거부 사유 전달), L4는 승인 전까지 대기. 승인된 실행은 <code>approved_execute</code>로 원장에 남긴다</li>
+<li><code>scripts/verify-sandbox-isolation.mts</code>: 실제 Docker 컨테이너에서 작업 폴더 외 호스트 파일 접근 차단·네트워크 차단·루트 쓰기 차단을 확인하고, 격리 수단이 없을 때 실행 거부·Junction 우회 차단·local 모드 <code>isolated:false</code> 표기를 실검증</li>
+<li>검증: 게이트웨이 테스트 157/157 통과(권한 브로커 통합 테스트 2건 추가), 샌드박스 실검증 9/9 통과</li>
+</ul>
+<h2>0.6.36 — V7 화면: 비서 상태 센터·장기 목표·회고 + 작업 검증 배지</h2>
+<ul>
+<li>웹에 <code>비서 상태</code> 화면 추가(<code>V7StatusView.tsx</code>): 상태 센터(게이트웨이·DB·LLM·작업 큐·Worker·예약·연결·샌드박스·스킬), 장기 목표 등록/보류/재개/완료와 진행률, 최근 회고와 &#39;오늘 회고 만들기&#39;. 기본 간단 모드 메뉴에 노출</li>
+<li>업무 작업 화면: 완료 작업에 검증 배지(근거 확인/검증 미확인/검증 실패) 표시, 상세 펼치면 검증 기록과 점검 항목별 결과 표시</li>
+<li><code>scripts/verify-v7-ui.mjs</code>: 헤드리스 Chrome CDP로 비서 상태 화면 렌더와 업무 화면 검증 배지를 확인하는 검증 스크립트</li>
+<li>검증: web/gateway 타입체크 0 오류, web 빌드 성공, 헤드리스 검증 결과(상태 화면 요소·업무 배지 UNVERIFIED·콘솔 오류 없음) 통과</li>
+</ul>
+<h2>0.6.35 — V7 내부 연결·자동 검증·작업 파일 격리</h2>
+<ul>
+<li>작업 실행 중 파일 도구가 작업 전용 영역(<code>data/workspaces/&lt;user&gt;/tasks/&lt;taskId&gt;/{files,artifacts}</code>)을 사용하도록 격리. <code>ToolContext.taskId</code> 추가, fs/문서/브라우저 파일 도구에 적용</li>
+<li><code>tickTasks()</code>가 run 완료 시 자동으로 결과 검증 실행: 근거 없으면 <code>UNVERIFIED</code>, 도구·단계·산출물 근거가 있으면 <code>PASSED</code>, 실패 근거가 있으면 작업을 FAILED로 전환. 검증 결과를 <code>tasks.verification_verdict</code>·<code>verification_evidence</code>에 기록하고 알림 문구에 반영</li>
+<li>검증 기준 강화: 자동 포장 단계(&#39;작업 실행&#39;)는 근거에서 제외, run completed만으로는 PASSED 처리하지 않음</li>
+<li>테스트: <code>v7-internal.test.ts</code> 4건 추가(파일 격리·자동 검증·성과 통계 기록·상태 스모크). 전체 155/155, core 85/85, v7 12/12 통과, 타입체크 0 오류</li>
+</ul>
+<h2>0.6.34 — V7 실행 안정성 기반 (체크포인트·검증·학습·목표·권한)</h2>
+<ul>
+<li>V7 모듈 13개(<code>apps/gateway/src/v7/</code>): durable(체크포인트·외부 작업 멱등), isolation(자원 잠금·작업 브라우저 세션 분리), verification(근거 기반 PASSED/FAILED/UNVERIFIED), learning(경험·회고·사용자 모델·기억 중복 정리), skills(평가·롤백), goals(장기 목표·진행률), executive(요청 분류·권한 등급·완료 기준), permissions(L0~L5·접근 원장), capability(능력 레지스트리·성과), intelligence(오류 분류·모델 성과), health(기능별 상태), routes(<code>/api/v7/*</code>), schema</li>
+<li><code>runtime.ts</code>: 도구·실행 성과를 능력·모델 통계에 기록. <code>browser.ts</code>: 작업 스레드는 별도 브라우저 세션 사용</li>
+<li>scheduler T25/T26 실패 원인 해소: 실제 시계에 의존하던 테스트 픽스처를 고정 표본 시각으로 설정(로직 변경 없음)</li>
+<li>검증: 타입체크 0 오류, 전체 테스트 151/151 통과(재실행 기준), core 85/85, v7 8/8</li>
+</ul>
+<h2>0.6.33 — SNS 연동 21종 · 자율 비서(오토파일럿) · 비개발자 간단 모드</h2>
+<ul>
+<li>SNS 연동 카테고리 신설: X(트위터)·인스타그램·페이스북·스레드·틱톡·유튜브·레딧·링크드인·핀터레스트·디스코드·슬랙·텔레그램 채널·네이버 블로그·티스토리·브런치·카카오스토리·웨이보·빌리빌리·샤오홍슈·V2EX·쉐어슈어까지 21종 계정/토큰 암호화 저장(자동 로그인·발행은 검증 전 <code>automationReady=false</code>)</li>
+<li>자율 비서(<code>autopilot.ts</code>): <code>GET/PUT /api/autopilot</code>로 켜고 끄기. 켜면 ‘아침 브리핑 (매일 08:30)’, ‘저녁 정리 (매일 21:00)’ 예약이 자동 생성/활성화되고 끄면 비활성화. 설정 화면에 <code>자율 비서</code> 카드 추가</li>
+<li>비개발자 간단 모드: 기본 사이드바에서 홈·채팅·서비스/API/SNS 연동·예약·설정만 표시. ‘고급 기능 보기’ 토글로 작업 지도·브라우저·MCP 앱·스킬·관리자 등 개발자용 화면을 선택해서 확인. 선택 상태는 localStorage에 유지</li>
+<li>웹: <code>IntegrationsView</code>가 <code>sns</code> 카테고리를 지원, <code>SNS 연동</code> 메뉴 추가</li>
+<li>검증: 타입체크(gateway·web) 0 오류, 테스트 134개 중 133 통과(기존 scheduler dedupe 1건 제외), exe 스모크에서 SNS 21종 조회·오토파일럿 켬(예약 2개 생성 08:30/21:00)/끔(예약 2개 비활성) 확인</li>
+</ul>
+<h2>0.6.32 — 텔레그램 양방향 봇 · Windows 서비스 · 데스크톱 제어</h2>
+<ul>
+<li>텔레그램 봇 모듈(<code>telegram.ts</code>): <code>/api/telegram</code>(GET·PUT)으로 봇 토큰·채팅·소유자 설정, <code>POST /api/telegram/test</code>로 연결 시험. 게이트웨이 시작 시 <code>getUpdates</code> 롱 폴링으로 수신, 첫 메시지 전송 시 자동 페어링. <code>/start</code> <code>/new</code> <code>/status</code> 명령어 지원. <code>pushNotification</code> 발생 시 텔레그램 버저로 자동 릴레이</li>
+<li>Windows 서비스 스크립트: <code>scripts/watchdog.ps1</code>(1분 간격 포트 감시·프로세스 자동 시작)·<code>scripts/install-service.ps1</code>(작업 스케줄러 등록/해제)</li>
+<li>데스크톱 도구 3종(<code>desktop.ts</code>): <code>clipboard_read</code>·<code>clipboard_write</code>·<code>desktop_screenshot</code>(PNG 저장·아티팩트 반환). <code>process.platform === &#39;win32&#39;</code>일 때 자동 등록, PowerShell stdin 파이핑으로 주입</li>
+<li>백업 스크립트(<code>scripts/backup.ps1</code>)는 기존 스크립트 유지</li>
+<li>Hermes 스킬 임포터(<code>scripts/import-hermes-skills.mjs</code>): 스킬 디렉터리에서 SKILL.md 프론트매터 파싱 후 ai-biseo DB로 직접 임포트</li>
+<li><code>pushNotification</code>에서 작업 스레드에 어시스턴트 메시지를 추가하지 않도록 분리(작업 결과 메시지는 실행 시 생성된 것이 이미 있음). 텔레그램 릴레이만 추가</li>
+<li>도구 레지스트리에 DESKTOP_TOOLS 추가, <code>issueSessionToken</code> 내보내기(auth.ts)</li>
+<li>테스트: <code>desktop.test.ts</code> 3건(클립보드 읽기·쓰기 일관성·스크린샷 아티팩트) 통과. 전체 스위트 133/134 통과(기존 scheduler dedupe 1건 제외)</li>
+</ul>
+<p>(음성 STT/TTS: 웹 클라이언트에 Web Speech API로 이미 구현됨 — 게이트웨이 변경 없음)</p>
 <h2>0.6.31 — 채팅 중 필요할 때 연동 정보 요청·저장·자동 재개</h2>
 <ul>
 <li>채팅 도구 추가: <code>list_integrations</code>(저장 여부 확인) · <code>get_integration_status</code> · <code>request_integration</code>(입력 카드 요청) · <code>fill_integration</code>(저장된 값을 모델에 노출하지 않고 현재 브라우저 입력란에 채움, 승인 필요)</li>

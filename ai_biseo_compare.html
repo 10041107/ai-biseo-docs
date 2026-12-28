@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 비서(ai-biseo) ↔ Ipgim Agent 비교 보고서 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>AI 비서(ai-biseo) ↔ Ipgim Agent 비교 보고서</h1>
+<p>작성: 2026-12-28 · 근거: <code>C:\dev\ai-biseo</code> 클론(HEAD <code>41186fb</code>, v0.6.33)과 이 저장소(<code>C:\Users\mufi1\Ipgim-Agent</code>, v0.6.5)를 파일 단위로 비교.</p>
+<blockquote>
+<p><strong>저장소 관계(확인됨)</strong>: <code>github.com/10041107/Ipgim-Agent</code> 는 <code>github.com/10041107/ai-biseo</code> 로 <strong>이름이 바뀌었고(리다이렉트 확인)</strong>, ai-biseo <code>main</code> 은 이 저장소의 커밋 이력(최대 <code>122ae97</code>)을 조상으로 포함한 뒤 64개 커밋을 더 쌓은 상태다(총 104커밋, v0.6.33). 즉 별도 프로젝트가 아니라 <strong>같은 저장소·같은 계보의 최신 버전</strong>이다. 이 저장소의 <code>origin</code> 도 <code>ai-biseo.git</code> 으로 정정했다.</p>
+</blockquote>
+<h2>결론</h2>
+<ul>
+<li><strong>ai-biseo 는 같은 저장소의 최신 상태다.</strong> 이 저장소의 커밋 40개가 ai-biseo 이력에 그대로 들어 있고(<code>122ae97</code> 이 조상), 그 위에 64개 커밋이 더해져 v0.6.33 이 되었다(이름만 &quot;AI 비서&quot;로 변경). 로컬 <code>Ipgim-Agent</code> 체크아웃은 <code>122ae97</code> 시점 스냅샷이다.</li>
+<li>이 저장소의 파일 <strong>160개 전부가 ai-biseo 에 존재</strong>하고(이 저장소에만 있는 파일 0개), ai-biseo 에만 있는 파일이 109개 더 있다. 공유 파일은 CRLF 차이를 제외하면 동일하거나(예: <code>memory-layers.ts</code>, <code>skill-learning.ts</code>, <code>ArtifactsView.tsx</code>) ai-biseo 쪽이 더 확장되어 있다(<code>workers.ts</code> 143→231줄, <code>subagent.ts</code> 107→270줄, <code>tools.ts</code> 581→828줄, <code>server.ts</code> 1858→2151줄, <code>WorkMapView.tsx</code> 218→358줄).</li>
+<li>따라서 <strong>앞으로의 개발 기준은 ai-biseo</strong> 로 두는 것이 맞고, 이 저장소는 과거 스냅샷(개인 기록·참고용)으로 남긴다. 이 저장소에서 ai-biseo 로 넘길 고유 기능은 없다.</li>
+</ul>
+<h2>ai-biseo 에만 있는 주요 모듈 (게이트웨이)</h2>
+<ul>
+<li>실행 아키텍처: <code>orchestration/{events,intent-router,task-manager}.ts</code>, <code>task-tools.ts</code>, <code>idempotency.ts</code>, <code>autonomy.ts</code>, <code>self-drive.ts</code>, <code>agent-roles.ts</code></li>
+<li>연동: <code>integrations.ts</code>, <code>integration-tools.ts</code>, <code>telegram.ts</code>, <code>openclaw.ts</code>(+ child), <code>sandbox.ts</code>, <code>terminal.ts</code></li>
+<li>맥락·기억: <code>context-resolver.ts</code>, <code>hybrid-search.ts</code>, <code>embeddings.ts</code>(sqlite-vec), <code>emotion.ts</code>, <code>persona.ts</code>, <code>care.ts</code>, <code>notify-policy.ts</code></li>
+<li>운영: <code>autopilot.ts</code>, <code>desktop.ts</code>(클립보드·스크린샷), <code>tool-discovery.ts</code>, <code>mcp-apps-csp.ts</code>, <code>sea-assets.ts</code>, <code>routes/*</code>(activity·emotion·mcp·miniapps·projects·relationships·self-drive·upstream-skills·workmap)</li>
+<li>웹: <code>AssistantFeed.tsx</code>, <code>IntegrationsView.tsx</code>, <code>IntegrationRequestCard.tsx</code>, <code>PuckMiniAppEditor.tsx</code>, <code>hooks/</code>, <code>lib/</code>, <code>chat-types.ts</code>, <code>prototypes/</code></li>
+<li>스크립트: <code>build-exe.mjs</code>(단일 exe 빌드), <code>install-service.ps1</code>·<code>watchdog.ps1</code>, <code>import-hermes-skills.mjs</code>, <code>e2e-*.mjs</code>, <code>verify-*.mjs</code>, <code>sandbox-worker.mjs</code></li>
+<li>의존성 추가: <code>sqlite-vec</code>, <code>openclaw</code>, <code>@openclaw/gateway-client</code>, <code>@openclaw/gateway-protocol</code>, <code>agent-browser</code>, <code>unpdf</code>, <code>zod</code> 등</li>
+</ul>
+<h2>이 PC 에서 ai-biseo 클론 검증 (2026-12-28)</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>pnpm install --frozen-lockfile</code></td>
+<td>성공 (1분 29초, pnpm 10.34.5)</td>
+</tr>
+<tr>
+<td>웹 빌드 <code>pnpm --dir apps/web build</code></td>
+<td>성공 (10.95초)</td>
+</tr>
+<tr>
+<td>자동 테스트 <code>tsx --test test/*.test.ts</code></td>
+<td><strong>134개 중 130 통과 / 4 실패</strong> (초기)</td>
+</tr>
+<tr>
+<td>수정 후 재실행</td>
+<td>아래 2건 수정 → <code>PWA assets</code>·<code>korean context dataset</code> 통과. 남은 실패 2건은 환경/기존 flaky</td>
+</tr>
+</tbody></table>
+<p>초기 실패 4건 분석:</p>
+<ol>
+<li><code>korean context dataset</code> — 테스트가 <strong>다른 PC 의 절대경로</strong>(<code>C:/Users/qwepo/studios/studio3/repos/ai-biseo/docs/...</code>)를 하드코딩 → 저장소 상대경로(<code>import.meta.url</code> 기준)로 수정 → 통과.</li>
+<li><code>PWA assets are served</code> — <code>apps/web/dist</code> 가 없어서 404 → 웹 빌드 후 통과(코드 문제 아님).</li>
+<li><code>Nod skill importer</code> — <code>upstream/nod</code> 원본이 클론에 없음(gitignore 대상) → 이 PC 에서 <code>upstream/nod</code> 를 두면 해소되는 환경 문제.</li>
+<li><code>T25/T26 scheduler dedupe</code> — PROJECT_STATUS.md 에도 적힌 기존 flaky 테스트.</li>
+</ol>
+<p>함께 고친 하드코딩 경로(모두 <code>import.meta.url</code> 기준 상대경로로 변경, 다른 PC 에서도 동작):</p>
+<ul>
+<li><code>scripts/build-docs-site.mjs</code> (SRC/OUT/marked 경로/scratch 경로)</li>
+<li><code>apps/web/prototypes/verify.mjs</code>, <code>verify-toss.mjs</code> (HTML/OUT 경로)</li>
+</ul>
+<p>이 수정은 ai-biseo <code>main</code> 에 커밋 <code>41186fb</code> 로 push 완료.</p>
+<h2>이 저장소(Ipgim Agent)의 위치</h2>
+<ul>
+<li>마지막 작업: v0.6.5 까지 — MCP Apps 렌더러, PWA, 작업 지도, 스킬 자동 초안, 원격 워커, 결과물 갤러리, 기억 7계층, <code>delegate_task</code>.</li>
+<li>이 기능들은 모두 ai-biseo 에 더 확장된 형태로 포함되어 있다(예: 작업 지도 4→확장 레이아웃, workers 143→231줄, subagent 107→270줄).</li>
+<li>원격(정정): <code>https://github.com/10041107/ai-biseo</code> (private). <code>Ipgim-Agent</code> 주소는 <code>ai-biseo</code> 로 리다이렉트된다.</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

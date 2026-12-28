@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>서비스 연동 우선순위 · 분류표 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>서비스 연동 우선순위 · 분류표</h1>
+<p>원칙: <strong>① 웹(브라우저) / 공식 API·OAuth → ② PC 프로그램 → ③ Android 에뮬레이터(APK, 최후 수단)</strong>.
+코드: <code>apps/gateway/src/service-access.ts</code> · 도구 <code>service_access_lookup</code> · 시스템 프롬프트 규칙 17.</p>
+<h2>1. 등급 분류</h2>
+<table>
+<thead>
+<tr>
+<th>등급</th>
+<th>접근 경로</th>
+<th>도구</th>
+<th>해당 서비스 예</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>A. API·OAuth 우선</strong></td>
+<td>공식 API/OAuth 토큰</td>
+<td>연결 카드(연결 관리)·<code>connections/*</code></td>
+<td>Gmail, Google Calendar, Google Drive, GitHub(gh), Slack API, Notion API, YouTube Data API, 공공데이터포털</td>
+</tr>
+<tr>
+<td><strong>B. 웹 우선</strong></td>
+<td>브라우저 로그인 → 자동 조작</td>
+<td><code>browser_*</code> + 저장 자격증명(<code>fill_integration</code>), 요청 카드</td>
+<td>네이버, 카카오(웹), 쿠팡, 배민(일부), 요기요, 코레일, SRT, 캐치테이블, CGV, 무신사, 카카오페이, X, 인스타그램, 텔레그램(web.telegram.org), 한컴독스</td>
+</tr>
+<tr>
+<td><strong>C. PC 프로그램</strong></td>
+<td>Windows 앱 화면 자동화</td>
+<td><code>probe_local_service</code>, <code>desktop_list_windows/focus/see/ocr/key/click/type</code>, <code>clipboard_*</code> (PrintWindow 캡처·비전 질의·승인/자동승인)</td>
+<td><strong>카카오톡(PC 앱)</strong>, Excel/한글 데스크톱 전용 기능, Telegram/Slack/Notion 데스크톱 앱</td>
+</tr>
+<tr>
+<td><strong>D. Android 필수(최후 수단)</strong></td>
+<td>헤드리스 에뮬레이터 + Play/APK</td>
+<td><code>android_device_status</code>, <code>android_emulator_start</code>, <code>adb_launch_app</code>, <code>adb_ui_dump</code>, <code>adb_tap/text/key/swipe</code>, <code>adb_screenshot(👁)</code></td>
+<td>당근마켓 거래·채팅, 토스 송금·인증, 카카오T, 카카오페이 결제·인증, 배민 앱 전용 쿠폰, 앱 전용 인증(OTP)</td>
+</tr>
+</tbody></table>
+<ul>
+<li>같은 서비스도 기능별로 등급이 다를 수 있음(예: 배민 — 조회는 B, 앱 전용 쿠폰은 D / 카카오톡 — 채팅은 C, 웹 없음).</li>
+<li>각 단계에서 <strong>실제 가능 여부를 먼저 조사</strong>(웹: 로그인 페이지 접근·DOM 확인, PC: 프로세스/창 존재, Android: 패키지·화면 덤프)하고, 상위가 되면 하위로 내려가지 않는다. 불가하면 막힌 지점을 정직하게 보고.</li>
+</ul>
+<h2>2. 서비스별 요약 (<code>service_access_lookup</code> 과 동일)</h2>
+<ul>
+<li>카카오톡(PC 앱 &gt; Android) · 카카오(웹 &gt; API) · 코레일(웹 &gt; API &gt; Android) · SRT(웹 &gt; Android) · 캐치테이블(웹 &gt; Android)</li>
+<li>네이버(웹 &gt; API &gt; Android) · 쿠팡(웹 &gt; Android) · 배민(웹 &gt; Android) · 요기요(웹 &gt; Android) · 당근마켓(웹 &gt; Android, 거래·채팅은 Android)</li>
+<li>토스(웹 &gt; Android, 송금·인증은 Android) · 카카오T(Android) · 카카오페이(웹 &gt; Android)</li>
+<li>Gmail·캘린더·드라이브(API &gt; 웹) · Slack(API &gt; 웹 &gt; PC) · Notion(API &gt; 웹 &gt; PC) · GitHub(API &gt; 웹) · YouTube(API &gt; 웹)</li>
+<li>텔레그램(웹 &gt; API &gt; PC &gt; Android) · X(웹 &gt; API) · 인스타그램(웹 &gt; Android) · CGV(웹 &gt; Android) · 무신사(웹 &gt; Android)</li>
+<li>Excel(웹 &gt; PC, 파일 생성은 내장 make_xlsx 우선) · 한글(웹 &gt; PC)</li>
+</ul>
+<h2>3. 지금 서비스들을 어떻게 진행할 것인가 (실행 계획)</h2>
+<p><strong>1단계 — 웹/API 커버리지 확대 (자동화 코드: browser-first)</strong></p>
+<ul>
+<li>기존 연동 77종을 위 등급으로 라벨링(서비스 카탈로그에 <code>access_grade</code> 추가) → 연동 화면에 &quot;웹 가능/앱 필요&quot; 표시.</li>
+<li><code>browser_*</code> 로 웹 로그인 흐름 검증: 자격증명 입력 카드 → <code>fill_integration</code> → 로그인 → 필요한 조회/예약 자동화. <code>automationReady</code> 는 실제 검증된 서비스만 true 로 올린다.</li>
+<li>API 우선 서비스는 OAuth/토큰 연결 카드로 마무리 (이미 연결 관리자 존재).</li>
+</ul>
+<p><strong>2단계 — PC 프로그램 자동화 마감 (카카오톡 PC 포함)</strong></p>
+<ul>
+<li>PrintWindow 캡처 + <code>desktop_see</code>(비전 질의) + <code>desktop_ocr</code>(좌표 포함) 로 가려진/숨은 창 읽기 → 카카오톡 &#39;나와의 채팅&#39; 읽기 E2E 마무리(창 복원 → Ctrl+F 검색 → 채팅방 클릭 → Ctrl+A/C 또는 비전 질의 → 요약).</li>
+<li><code>desktop_auto_approve</code>(사용자 설정)로 승인 게이트 없이 진행하되 감사 이벤트 기록.</li>
+</ul>
+<p><strong>3단계 — Android 에뮬레이터(최후 수단)</strong></p>
+<ul>
+<li>기본 AVD <code>biseo</code>(google_apis_playstore, Play 스토어 포함, headless). 한글 입력 ADBKeyboard 설치·IME 선택 완료.</li>
+<li><strong>사전 설치</strong>: Play 스토어 1회 Google 로그인(창 모드) 후, 모바일 전용 앱을 배치 설치(카카오톡 com.kakao.talk, 당근마켓, 토스, 카카오T 등) → AVD 데이터(userdata)에 유지됨. Google 로그인 없이 가려면 APK 직접 <code>adb install</code>(사용자 제공 또는 신뢰 소스).</li>
+<li>도구 흐름: <code>android_device_status</code> → 필요 시 <code>android_emulator_start</code> → <code>adb_launch_app</code> → <code>adb_ui_dump</code>(구조화 텍스트+좌표) → <code>adb_tap/adb_text/adb_key/adb_swipe</code> → <code>adb_screenshot(question=👁)</code>.</li>
+<li>주의: 카카오톡 등은 새 기기 로그인 시 휴대폰 인증이 필요하고 에뮬레이터 환경을 제한할 수 있음 → 계정 위험 안내 후 진행.</li>
+</ul>
+<h2>5. 넓은 기본 카탈로그 + 사용자별 동적 확장 (2026-12-27 추가)</h2>
+<ul>
+<li><strong>기본 카탈로그 확대</strong>: 대한민국 주요 서비스 <strong>80여 종</strong>(정부24·홈택스·국민건강보험·경찰청 교통민원·우체국·다이소·올리브영·G마켓·11번가·SSG·컬리·오늘의집·야놀자·여기어때·대한항공·예스24·알라딘·메가박스·쿠팡이츠·카카오맵·쏘카·코버스·주요 은행·통신3사·OTT·음원·스레드/페이스북/링크드인/티스토리·인프런 등). 각 항목은 접근 경로(web/api/pc/android)를 자동 추론해 우선순위를 정한다.</li>
+<li><strong>동적 등록(<code>service_access_register</code>)</strong>: 카탈로그에 없거나 조사로 새 경로가 확인된 서비스를 <strong>사용자별</strong> <code>service_access_custom</code>(SQLite)에 등록 → 그 사용자의 <code>service_access_lookup</code> 이 즉시 경로를 반환(다른 사용자에게는 비노출). 웹 주소·API·PC exe·Android 패키지 중 확인된 것만 넣으면 우선순위가 자동 계산.</li>
+<li><strong>미지 서비스 폴백</strong>: lookup 결과가 없으면 ① <code>browser_*</code> 로 웹 접속·로그인 가능 여부 → ② <code>probe_local_service</code> → ③ <code>android_device_status</code>/<code>adb_*</code> 순으로 직접 조사 후 <code>service_access_register</code> 로 저장(다음부터 재사용).</li>
+<li>Pickle 방식(넓은 기본 목록 + 범용 브라우저 조작)을 기본으로 하고, 여기에 사용자별 확장·학습을 더한 <strong>하이브리드</strong>가 우리 구조에 맞다.</li>
+</ul>
+<p><strong>4단계 — &quot;피클처럼&quot; 사용성</strong></p>
+<ul>
+<li>사용자는 서비스 이름만 말하고, ai-biseo가 <code>service_access_lookup</code> → 등급에 맞는 경로 자동 선택(웹 우선, 안 되면 PC, 그래도 안 되면 Android).</li>
+<li>인증이 필요하면 화면에 입력 카드 또는 &quot;창 모드에서 1회 로그인&quot; 안내를 띄우고, 이후는 저장된 자격증명/세션으로 반복 작업.</li>
+<li>모든 시도·막힘을 <code>automationReady</code> 와 함께 정직하게 표시(완료로 과장하지 않음).</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

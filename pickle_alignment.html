@@ -299,6 +299,16 @@
 <li>✅ <strong>자율성 모드·자기 지향</strong>: 모드 판별(<code>autonomy.ts</code>)과 self-director 절차(<code>self-drive.ts</code>, <code>self_drive</code> 도구) 이식 완료.</li>
 </ol>
 <hr>
+<h2>5. 실사례 응대 계약 반영 (2026-12-28)</h2>
+<p>사람들이 pickle.com에 실제로 묻고 피클이 실제로 답한 사례를 모은 수집본(<code>docs/research/PICKLE_QA_CASES_2026-12-28.md</code>, 전화 대행 제외·35건)을 응대 규칙으로 옮겼다.</p>
+<ul>
+<li><code>apps/gateway/src/response-contract.ts</code>: 응답 패턴 17개(<code>RESPONSE_PATTERNS</code>, 1차 12 + 2차 5) + <code>responseContractBlock()</code>.</li>
+<li>2차 반영(상세): <code>docs/research/PICKLE_QA_CASES_2026-12-28_batch2.md</code>의 새 대답 원문 5패턴(retry-offer·self-describe·judgment-confession·delegated-approval·contextual-greeting)을 계약과 <code>runtime.ts</code> 규칙 11·18에 추가.</li>
+<li><code>runtime.ts</code>: 시스템 프롬프트에 응대 계약 블록 주입, 규칙 1의 &quot;되묻지 않는다&quot;를 후보 제시형 확인 허용으로 조정.</li>
+<li><code>autopilot.ts</code>: 아침 브리핑 프롬프트를 계약의 순서로 교체.</li>
+<li>상세: <code>docs/RESPONSE_STYLE.md</code> 5절.</li>
+</ul>
+<hr>
 <h2>참고 자료 (출처·시점)</h2>
 <ul>
 <li><a href="https://pickle.com/en">pickle.com/en</a> — 공식 랜딩 (2026-12)</li>

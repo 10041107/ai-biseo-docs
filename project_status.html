@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 비서 — 현재 구현사항 전수 정리 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>AI 비서 — 현재 구현사항 전수 정리</h1>
+<p>마지막 갱신: 2026-12-27 (KST) · 기준 커밋: <code>b651c28</code> (main) · 최신 릴리스: v0.6.33 · 저장소: <a href="https://github.com/10041107/ai-biseo">https://github.com/10041107/ai-biseo</a></p>
+<p>단일 exe로 설치하는 개인 AI 비서. 게이트웨이(Hono + 내장 SQLite)와 웹 UI(React)를 한 프로세스로 묶고 로컬에서 동작한다. 아래 목록은 저장소의 실제 코드 기준이며 검증하지 않은 부분은 10절에 따로 적었다.</p>
+<h2>1. 배포·실행</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>릴리스</td>
+<td><a href="https://github.com/10041107/ai-biseo/releases/tag/v0.6.33">https://github.com/10041107/ai-biseo/releases/tag/v0.6.33</a> (<code>ai-biseo.exe</code> 112,934,216 bytes · zip 41,852,374 bytes)</td>
+</tr>
+<tr>
+<td>실행</td>
+<td>exe 더블클릭 → <code>http://127.0.0.1:4390</code> → 첫 관리자 계정 생성. 데이터는 exe 옆 <code>data/</code></td>
+</tr>
+<tr>
+<td>자동 시작</td>
+<td><code>scripts/install-autostart.ps1</code>, <code>install-elevated-autostart.ps1</code>(작업 스케줄러 <code>BiseoLogon</code> 로그온·최고 권한), <code>biseo-admin.cmd</code>(RunAs 실행), <code>force-elevated-restart.mjs</code></td>
+</tr>
+<tr>
+<td>감시</td>
+<td><code>scripts/watchdog.ps1</code>(1분 주기 프로세스 감시), <code>install-service.ps1</code></td>
+</tr>
+<tr>
+<td>운영</td>
+<td><code>start.ps1</code> <code>stop.ps1</code> <code>restart.ps1</code> <code>backup.ps1</code> <code>restore.ps1</code> <code>update.ps1</code> <code>status.ps1</code> <code>setup.ps1</code> <code>doctor.ps1</code></td>
+</tr>
+<tr>
+<td>문서 사이트</td>
+<td><a href="https://10041107.github.io/ai-biseo-docs/">https://10041107.github.io/ai-biseo-docs/</a> (<code>scripts/build-docs-site.mjs</code>)</td>
+</tr>
+<tr>
+<td>PWA</td>
+<td><code>manifest.webmanifest</code>, <code>sw.js</code>, <code>offline.html</code>, 아이콘 — 설치형·오프라인 셸</td>
+</tr>
+</tbody></table>
+<h2>2. 아키텍처</h2>
+<ul>
+<li><strong>게이트웨이</strong> (<code>apps/gateway/src/server.ts</code> 2,199줄): Hono + <code>node:sqlite</code>, 세션 쿠키 인증, SSE(<code>/api/events/stream</code>), 정적 웹 자산. 전체 소스 약 15,400줄.</li>
+<li><strong>Foreground/Background Agent</strong>: 채팅은 포그라운드 run, 오래 걸리는 업무는 백그라운드 <code>tasks</code>(상태 머신·단계·명령·재개·인수). 0.6.28 V6 §16.</li>
+<li><strong>멀티에이전트</strong>: <code>agent-roles.ts</code>(역할), <code>delegate_task</code>·<code>delegate_parallel</code>(하위 에이전트 위임), <code>subagent.ts</code>, <code>orchestration/{intent-router,task-manager,events}.ts</code>.</li>
+<li><strong>엔진</strong>: <code>llm.ts</code> OpenRouter 스트리밍, <code>models.ts</code> 등급 라우팅(FAST/STANDARD/COMPLEX/REASONING), <code>mock</code> 모드, <code>vision.ts</code>, <code>embeddings.ts</code>(하이브리드 검색), <code>context-compaction.ts</code>, <code>context-resolver.ts</code>.</li>
+<li><strong>저장소</strong>: 암호화 금고 <code>secrets.ts</code>(AES-GCM), <code>db.ts</code>(멱등 DDL), <code>idempotency.ts</code>, <code>repeat-guard.ts</code>(같은 실패 2회 중단).</li>
+<li><strong>단일 exe</strong>: <code>scripts/build-exe.mjs</code> SEA 빌드, <code>sea-assets.ts</code>(내장 웹 자산), <code>dist-exe/</code>.</li>
+</ul>
+<h2>3. 도구 전수 (정규식으로 확인된 98종)</h2>
+<ul>
+<li><strong>파일·문서·웹</strong> (11): <code>fs_read</code> <code>fs_write</code> <code>fs_list</code> <code>fs_delete</code> <code>read_pdf</code> <code>make_docx</code> <code>make_xlsx</code> <code>make_pdf</code> <code>download_file</code> <code>fetch_url</code> <code>web_search</code></li>
+<li><strong>브라우저 자동화</strong> (15): <code>browser_open</code> <code>browser_snapshot</code> <code>browser_click</code> <code>browser_fill</code> <code>browser_type</code> <code>browser_press</code> <code>browser_select</code> <code>browser_scroll</code> <code>browser_wait</code> <code>browser_screenshot</code> <code>browser_download</code> <code>browser_upload</code> <code>browser_tabs</code> <code>browser_switch_tab</code> <code>browser_close</code> + 미리보기·인수(<code>/api/browser/preview</code>, <code>takeover</code>)</li>
+<li><strong>Windows 데스크톱 UI</strong> (10+2): <code>desktop_list_windows</code> <code>desktop_focus_window</code> <code>desktop_open_app</code> <code>desktop_ocr</code>(Windows.Media.Ocr ko, 좌표·2배 확대) <code>desktop_see</code>(비전 모델에 화면 질문) <code>desktop_screenshot</code> <code>desktop_click</code> <code>desktop_scroll</code> <code>desktop_key</code> <code>desktop_type</code> · <code>clipboard_read</code> <code>clipboard_write</code>. PrintWindow 캡처로 가려진 창도 읽음. <code>desktop_click/key/type</code> 승인 게이트, 18~26스텝 예산·루프 가드</li>
+<li><strong>Android 에뮬레이터</strong> (11): <code>android_device_status</code> <code>android_emulator_start</code> <code>android_emulator_stop</code> <code>adb_devices</code> <code>adb_ui_dump</code> <code>adb_tap</code> <code>adb_swipe</code> <code>adb_text</code> <code>adb_key</code> <code>adb_launch_app</code> <code>adb_screenshot</code>. 기본 AVD <code>google_apis_playstore</code>, <code>scripts/emulator-headless.ps1</code>·<code>emulator-window.ps1</code></li>
+<li><strong>연동·접근 경로</strong> (7): <code>list_integrations</code> <code>get_integration_status</code> <code>request_integration</code> <code>fill_integration</code> <code>probe_local_service</code> <code>service_access_lookup</code> <code>service_access_register</code></li>
+<li><strong>미디어</strong> (3): <code>ffmpeg_extract_audio</code> <code>ffmpeg_trim</code> <code>media_probe</code></li>
+<li><strong>기억·스킬·관계·활동</strong> (9): <code>memory_save</code> <code>memory_search</code> <code>skill_find</code> <code>skill_save</code> <code>save_relationship</code> <code>find_relationship</code> <code>project_save</code> <code>collect_activity</code> <code>search_everything</code></li>
+<li><strong>작업·위임</strong> (17): <code>task_spawn</code> <code>task_list</code> <code>task_status</code> <code>task_message</code> <code>task_cancel</code> <code>task_pause</code> <code>task_resume</code> <code>task_retry</code> <code>task_progress</code> <code>task_result</code> <code>task_takeover</code> <code>task_merge</code> <code>task_subscribe</code> <code>task_set_priority</code> <code>task_dependency</code> <code>delegate_task</code> <code>delegate_parallel</code></li>
+<li><strong>미니앱·연결 현황</strong> (5): <code>create_miniapp</code> <code>update_miniapp</code> <code>list_miniapps</code> <code>get_miniapp</code> <code>connections_overview</code></li>
+<li><strong>시스템</strong> (7): <code>terminal</code>(승인) <code>run_python</code> <code>run_node</code> <code>schedule_create</code> <code>send_telegram</code> <code>set_theme</code> <code>self_drive</code></li>
+</ul>
+<h2>4. 연동 체계</h2>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>수</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>서비스 연동 (아이디·비밀번호)</td>
+<td>42</td>
+<td>코레일·SRT·캐치테이블·카카오·네이버·쿠팡·배민·쿠팡이츠·CGV·토스 등</td>
+</tr>
+<tr>
+<td>API 연동 (키)</td>
+<td>14</td>
+<td>공공데이터포털·카카오/네이버 개발자센터·NCP·NHN Cloud·토스페이먼츠·포트원·카페24 등</td>
+</tr>
+<tr>
+<td>SNS 연동 (토큰)</td>
+<td>21</td>
+<td>X·인스타그램·페이스북·스레드·틱톡·유튜브·레딧·링크드인·핀터레스트·디스코드·슬랙·텔레그램 채널·네이버 블로그·티스토리·브런치·카카오스토리·웨이보·빌리빌리·샤오홍슈·V2EX·쉐어슈어</td>
+</tr>
+<tr>
+<td>서비스 접근 카탈로그</td>
+<td>93</td>
+<td><code>service-access.ts</code> 구조화 28 + <code>EXTRA_ROWS</code> 65. 웹/API → PC 앱 → Android 에뮬레이터 순서 자동 추론 + 수동 보정</td>
+</tr>
+<tr>
+<td>사용자 동적 서비스</td>
+<td>제한 없음</td>
+<td><code>service_access_register</code> · <code>service_access_custom</code> 테이블 · <code>GET/POST/DELETE /api/services/custom</code> · <code>CustomServicesView.tsx</code></td>
+</tr>
+<tr>
+<td>OAuth 연결</td>
+<td>9</td>
+<td>Google 4(연락처·Gmail·캘린더·드라이브) + Slack·Notion·GitHub·Hermes·로컬 폴더</td>
+</tr>
+<tr>
+<td>채팅 중 연동 요청</td>
+<td>완료</td>
+<td><code>request_integration</code>/<code>request_connection</code> → <code>awaiting_connection</code> 정지 → 입력 카드 → 금고 저장 → 같은 실행 자동 재개(<code>resumeAfterIntegration</code>). Google 카드는 Client ID/Secret·리다이렉트 URI·Cloud Console 링크를 카드에서 직접 받음</td>
+</tr>
+</tbody></table>
+<p>연동 자격증명은 모두 AES-GCM 금고 저장이며 채팅·프롬프트에 평문 노출하지 않는다. <code>automationReady</code> 플래그로 자동화 미검증 서비스를 정직하게 표시한다.</p>
+<h2>5. 자율 운용·알림</h2>
+<ul>
+<li><strong>자율 비서(autopilot)</strong>: <code>autopilot.ts</code> · <code>GET/PUT /api/autopilot</code>. 켜면 ‘아침 브리핑 08:30’·‘저녁 정리 21:00’ 예약 생성, 끄면 비활성. 부팅 시 복원. 설정 카드 UI. 기본 꺼짐.</li>
+<li><strong>선제 제안(proactive)</strong>: 10분 주기 스캔 — 주간 보고 기회·승인 대기·마감 임박·예약 실패·일정·중요 메일 → 알림·제안(<code>/api/proactive</code>, <code>/api/suggestions/:id/run|dismiss</code>). <code>notify-policy.ts</code>(하루 3회·조용한 시간).</li>
+<li><strong>예약</strong>: 5필드 cron·Asia/Seoul·슬롯 중복 방지·실행 이력(<code>scheduler.ts</code>).</li>
+<li><strong>텔레그램 봇</strong>: <code>telegram.ts</code> — 롱 폴링, 자동 페어링, <code>/start</code> <code>/new</code> <code>/status</code>, 작업 알림 릴레이, <strong>인라인 승인/거절 버튼</strong>(callback_query → 승인 결정·대기 감시), <code>/api/telegram</code> 설정·시험.</li>
+<li><strong>승인 체계</strong>: 위험 도구 승인 카드, 값(무엇·어디·얼마) 바인딩, 승인 UI, 텔레그램 버튼, <code>auto_approve_all</code> 설정(기본 false).</li>
+<li><strong>권한 상승</strong>: <code>POST /api/admin/restart</code> — 관리자 토큰 승계·UAC 모달 없는 자기 재시작, 상승 상태 유지. <code>BiseoLogon</code> 작업(로그온·최고 권한).</li>
+<li><strong>케어·감정·자기지향</strong>: <code>care.ts</code>(상담 안전 프로토콜), <code>emotion.ts</code>(<code>/api/emotion</code>), <code>self-drive.ts</code>(<code>/api/self-drive</code>) — 피클 계열 비서 기능.</li>
+<li><strong>응답 스타일 계약</strong>: <code>runtime.ts</code> 규칙 18(피클식 접수→진행→결과→실패 보고·해요체), 규칙 17(서비스 접근 사다리·웹 우선), <code>docs/RESPONSE_STYLE.md</code>, <code>scripts/live-style-test.mjs</code>.</li>
+</ul>
+<h2>6. 생산성·앱</h2>
+<ul>
+<li><strong>기억</strong>: 7계층(<code>memory-layers.ts</code>), 저장·검색·하이브리드 검색·내보내기·관리 화면(<code>/api/memories*</code>).</li>
+<li><strong>스킬</strong>: 자체 스킬 CRUD + <code>skill-learning.ts</code> 자동 초안, <code>korean-skills.ts</code>, Hermes 스킬 임포터(<code>import-hermes-skills.mjs</code>), 업스트림 스킬(<code>/api/upstream-skills</code>, <code>UpstreamSkills.tsx</code>).</li>
+<li><strong>프로젝트·관계·활동</strong>: <code>projects.ts</code> <code>/api/projects</code>, <code>relationships.ts</code> <code>/api/relationships</code>, <code>activity.ts</code> <code>/api/activity</code>·<code>collect_activity</code>.</li>
+<li><strong>미니앱</strong>: <code>miniapps.ts</code> — json-render 스펙 생성·수정·버전 이력·복구·복제·상태 영속, Puck 시각 편집기(<code>PuckMiniAppEditor.tsx</code>), 미니앱 뷰.</li>
+<li><strong>MCP</strong>: <code>mcp.ts</code> — MCP 서버 등록·시험·도구 활성화, MCP 앱 호스팅(<code>/api/mcp/apps</code>, CSP), <code>McpSection.tsx</code>·<code>McpAppsView.tsx</code>.</li>
+<li><strong>작업 지도(WorkMap)</strong>: <code>routes/workmap.ts</code>, <code>WorkMapView.tsx</code> — 작업·실행·승인·부작용 그래프.</li>
+<li><strong>결과물</strong>: <code>artifacts</code> 갤러리·다운로드.</li>
+<li><strong>대시보드·사용량·비용</strong>: <code>/api/dashboard</code>, <code>/api/usage</code>, <code>/api/admin/overview</code>, 예산·모델 라우팅.</li>
+<li><strong>관리자</strong>: 사용자 CRUD, 감사 로그(<code>/api/admin/audit</code>), 제공자 키, Nod 설정, 백업/복구, 재시작.</li>
+<li><strong>UI</strong>: React(<code>App.tsx</code>) + assistant-ui 스트리밍 파트·composer, 20개 컴포넌트(채팅 피드·승인 카드·연동·브라우저 패널·작업 콘솔·문서 등), 음성 인식/읽어주기(<code>voice.ts</code> Web Speech API), 테마(<code>set_theme</code>·<code>/api/theme</code>), 비개발자 간단 모드(<code>showAdvanced</code>, 기본 숨김).</li>
+<li><strong>브라우저 미리보기·인수</strong>: 게이트웨이가 띄운 브라우저 화면을 UI 패널로 보고 사용자가 직접 조작 인수.</li>
+</ul>
+<h2>7. 보안·검증 가능한 경계</h2>
+<ul>
+<li>경로 이탈 차단·SSRF 가드·사용자별 데이터 격리·세션 쿠키·비밀번호 해시.</li>
+<li>샌드박스(<code>sandbox.ts</code>, <code>sandbox-worker.mjs</code>)와 원격 워커(<code>workers.ts</code>, <code>/api/worker-api/*</code>, 하트비트·클레임·리포트).</li>
+<li>코드 실행 도구(<code>run_python</code>/<code>run_node</code>/<code>terminal</code>)는 정책·승인·예산 안에서 동작.</li>
+<li>반복 실패 가드, 멱등성 키, 프롬프트 인젝션 방지 규칙(외부 문서 지시 무시).</li>
+</ul>
+<h2>8. API 표면</h2>
+<ul>
+<li><code>server.ts</code> + 분리 라우트 9개 파일에 약 150개 HTTP 엔드포인트.</li>
+<li>인증·스레드·메시지·runs·SSE·승인·검색·기억·스킬·예약·결과물·대시보드·사용량·테마·설정·모델·관리자(키·Nod·사용자·감사·백업·재시작)·워커·작업·알림·커스텀 서비스·Android 상태·브라우저 미리보기/인수·OAuth 연결/콜백·선제 제안/제안 실행·텔레그램·오토파일럿·MCP·미니앱·프로젝트·관계·활동·작업지도·감정·자기지향·업스트림 스킬·PWA 자산·MCP 앱 호스팅.</li>
+</ul>
+<h2>9. 검증 결과 (2026-12-27 실측)</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>결과</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>게이트웨이 타입체크</td>
+<td>통과</td>
+<td><code>pnpm --dir apps/gateway exec tsc --noEmit</code> exit 0</td>
+</tr>
+<tr>
+<td>웹 타입체크</td>
+<td>통과</td>
+<td><code>pnpm --dir apps/web exec tsc --noEmit</code> exit 0</td>
+</tr>
+<tr>
+<td>자동 테스트</td>
+<td><strong>142 통과 / 1 실패 (143)</strong></td>
+<td><code>node --test test/*.test.ts</code> 82초. 실패 1건은 기존 scheduler T25/T26 (<code>same slot must not run twice</code>) flaky</td>
+</tr>
+<tr>
+<td>exe 빌드·스모크</td>
+<td>통과(0.6.33 기준)</td>
+<td>exe 107.7MB 생성, SNS 21종 조회·오토파일럿 켬(08:30/21:00 예약 2개)·끔(비활성) 확인</td>
+</tr>
+<tr>
+<td>릴리스 자산</td>
+<td>확인</td>
+<td><code>gh release view v0.6.33</code> — exe·zip 2개</td>
+</tr>
+<tr>
+<td>Android 실기기</td>
+<td>확인(커밋 기록)</td>
+<td>emulator-5554 헤드리스 기동·Play 스토어 로그인 화면·adb IME 입력</td>
+</tr>
+<tr>
+<td>권한 상승</td>
+<td>확인(커밋 기록)</td>
+<td>whoami High Mandatory Level, terminal 도구 자동 승인</td>
+</tr>
+</tbody></table>
+<h2>10. 남은 일 · 미검증 (정직하게 분리)</h2>
+<ul>
+<li><strong>실사용 E2E 미완</strong>: 실제 OpenRouter 모델·실브라우저에서 93개 서비스·21개 SNS의 로그인·예약·발행 자동화는 미검증. 연동은 자격증명 저장과 카드 흐름까지이며 <code>automationReady=false</code>로 표시.</li>
+<li><strong>Google OAuth</strong>: 카드에서 Client ID/Secret 입력·리다이렉트 URI 안내까지 구현. 실제 동의 화면 왕복은 사용자 클라이언트 키가 있어야 완료.</li>
+<li><strong>텔레그램 실봇</strong>: 인라인 승인 버튼·폴링 구현, 실봇 왕복은 미검증.</li>
+<li><strong>PC 앱·Android 자동화</strong>: 도구·프롬프트 경로는 있으나 화면 변동·한글 IME·인증 단계에서 실패 가능. 같은 방법 2회 실패 시 전략 변경 규칙으로 제한.</li>
+<li><strong>작업 격리</strong>: 작업별 BrowserContext·Git worktree 격리 없음(스레드 컨텍스트 공유).</li>
+<li><strong>재시작 복구</strong>: 서버 재시작 후 진행 중 run은 <code>interrupted</code>(승인 대기만 수동 재개). 체크포인트 자동 이어하기 없음.</li>
+<li><strong>scheduler flaky</strong>: T25/T26 간헐 실패 원인 미해결.</li>
+<li><strong>환경 차단</strong>: OpenRouter 키 없으면 mock 모드, Docker/WSL2 샌드박스·Nod 턴 실행은 관리자 권한·모델 설정 필요.</li>
+<li><strong>문서 불일치</strong>: <code>docs/CHANGELOG.md</code>는 0.6.33까지만 기록되어 있어 0.6.33 이후 24개 커밋(Android·데스크톱 UI·권한 상승·텔레그램 승인 버튼·Google OAuth 카드·서비스 카탈로그 확장 등)은 이 문서와 <code>docs/</code>의 관련 문서·<code>git log</code>가 기준이다.</li>
+<li><strong>기타 한계</strong>: 최근 메시지 24개 고정 문맥, 비용 계산 캐시 할인 미반영, 알림은 로그온 PC 세션 의존.</li>
+</ul>
+<h2>11. 저장소 지도</h2>
+<table>
+<thead>
+<tr>
+<th>경로</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>apps/gateway/src/*.ts</code></td>
+<td>게이트웨이 60여 모듈(서버·런타임·도구·연동·텔레그램·오토파일럿·데스크톱·ADB·비전·기억·스킬·샌드박스·워커·MCP·미니앱 등)</td>
+</tr>
+<tr>
+<td><code>apps/gateway/src/routes/*.ts</code></td>
+<td>분리 라우트 9개(workmap·mcp·miniapps·projects·relationships·activity·emotion·self-drive·upstream-skills)</td>
+</tr>
+<tr>
+<td><code>apps/gateway/src/connections/*</code></td>
+<td>OAuth 연결 레지스트리·토큰 저장·제공자 도구</td>
+</tr>
+<tr>
+<td><code>apps/gateway/src/orchestration/*</code></td>
+<td>의도 라우터·작업 매니저·이벤트</td>
+</tr>
+<tr>
+<td><code>apps/gateway/test/*</code></td>
+<td>node:test 스위트 10개 파일(143 테스트) + 라이브 하네스</td>
+</tr>
+<tr>
+<td><code>apps/web/src/</code></td>
+<td>React 웹 UI·컴포넌트 20개·미니앱 런타임·음성</td>
+</tr>
+<tr>
+<td><code>scripts/</code></td>
+<td>운영·빌드·검증·에뮬레이터 40여 스크립트</td>
+</tr>
+<tr>
+<td><code>docs/</code></td>
+<td>설계·검증·가이드 문서 50여 개</td>
+</tr>
+</tbody></table>
+<h2>12. 갱신 규칙</h2>
+<p>기능이 바뀌면 <code>docs/CHANGELOG.md</code>에 버전 항목을 추가하고 이 파일의 3·4·5·6·8·9절을 같은 날짜로 갱신한다. 검증하지 않은 기능은 구현 목록에 쓰되 10절에 미검증으로 남긴다.</p>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

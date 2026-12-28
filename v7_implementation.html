@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>V7 구현 현황 — 실행 안정성·검증·학습 기반 · AI 비서 문서</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%233182f6'/><text x='32' y='44' font-size='36' text-anchor='middle' fill='white'>✦</text></svg>" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html"><span class="brand-mark">✦</span> AI 비서 <span class="brand-sub">문서</span></a>
+  <a class="ghlink" href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-group">
+      <div class="nav-label">시작</div>
+      <a class="nav-link" href="index.html">홈</a><a class="nav-link" href="guide.html">시작 가이드</a><a class="nav-link" href="readme.html">README</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">핵심</div>
+      <a class="nav-link" href="integrations.html">연동 (서비스·API)</a><a class="nav-link" href="architecture.html">아키텍처</a><a class="nav-link" href="api_spec.html">API 명세</a><a class="nav-link" href="database_schema.html">DB 스키마</a><a class="nav-link" href="capability_matrix.html">기능 매트릭스</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">운영·품질</div>
+      <a class="nav-link" href="security.html">보안</a><a class="nav-link" href="security_audit.html">보안 점검</a><a class="nav-link" href="test_plan.html">테스트 계획</a><a class="nav-link" href="test_report.html">테스트 리포트</a><a class="nav-link" href="exe_build.html">exe 빌드·배포</a><a class="nav-link" href="known_issues.html">알려진 이슈</a><a class="nav-link" href="feature_gaps.html">기능 격차</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">기록</div>
+      <a class="nav-link" href="changelog.html">변경 이력</a><a class="nav-link" href="progress.html">진행 현황</a><a class="nav-link" href="implementation_status.html">구현 상태</a><a class="nav-link" href="all-docs.html">전체 문서 목록</a>
+    </div></aside>
+  <main class="content">
+    <h1>V7 구현 현황 — 실행 안정성·검증·학습 기반</h1>
+<p>기준: 2026-12-28 / 커밋 54aa8f6 이후 V7 1차 구현.
+설계 문서 <code>docs/V7_DESIGN_REVIEW.md</code>의 15개 항목 중 기존 모듈과 중복되는 책임은 재사용하고, 새 책임만 <code>apps/gateway/src/v7/</code>에 모았다.</p>
+<h2>모듈 매핑 (신규 파일 11개)</h2>
+<table>
+<thead>
+<tr>
+<th>파일</th>
+<th>책임</th>
+<th>재사용/연결</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>v7/schema.ts</code></td>
+<td>V7 테이블 멱등 DDL</td>
+<td>기존 <code>tasks·task_checkpoints·skills·artifacts·memories</code> 재사용</td>
+</tr>
+<tr>
+<td><code>v7/durable.ts</code></td>
+<td>구조화 체크포인트, 외부 작업 멱등 기록, 복구 계획</td>
+<td><code>task_checkpoints</code>에도 라벨 기록</td>
+</tr>
+<tr>
+<td><code>v7/isolation.ts</code></td>
+<td>DB 임대 잠금(<code>resource_locks</code>), 작업별 디렉터리·세션 이름</td>
+<td>작업 디렉터리는 <code>taskWorkspaceDir</code>와 같은 경로 규칙</td>
+</tr>
+<tr>
+<td><code>v7/verification.ts</code></td>
+<td>실제 산출물·실행·도구 호출 근거 검증</td>
+<td><code>runs·task_items·tool_executions·artifacts</code> 확인, <code>verification_evidence</code> 저장</td>
+</tr>
+<tr>
+<td><code>v7/learning.ts</code></td>
+<td>경험 기록, 회고, 사용자 모델, 기억 중복 정리</td>
+<td><code>memories</code>·<code>tasks</code>·<code>tool_executions</code>·<code>skills</code> 조회</td>
+</tr>
+<tr>
+<td><code>v7/skills.ts</code></td>
+<td>스킬 평가·상태 전이·버전 롤백</td>
+<td><code>skills</code>·<code>history</code> 재사용, <code>skill_evaluations</code> 추가</td>
+</tr>
+<tr>
+<td><code>v7/goals.ts</code></td>
+<td>장기 목표·연결 작업·진행률·검토 대상</td>
+<td><code>tasks</code> 연결만 저장(복제 없음)</td>
+</tr>
+<tr>
+<td><code>v7/executive.ts</code></td>
+<td>요청 분류(goal/task/followup/question/chat), 권한 등급, 완료 기준, 계획</td>
+<td><code>intent-router.ts</code>는 그대로 두고 상위 판단 보조로 분리</td>
+</tr>
+<tr>
+<td><code>v7/permissions.ts</code></td>
+<td>L0~L5 자율성, 접근 원장, 권한 브로커</td>
+<td><code>access_ledger</code> 기록</td>
+</tr>
+<tr>
+<td><code>v7/capability.ts</code></td>
+<td>능력 레지스트리 + 실행 성과 통계</td>
+<td><code>capabilities.ts</code>의 <code>capabilityRecords()</code> 재사용</td>
+</tr>
+<tr>
+<td><code>v7/intelligence.ts</code></td>
+<td>오류 분류·대체 전략, 모델 성과 기록·권장</td>
+<td><code>model_outcomes</code></td>
+</tr>
+<tr>
+<td><code>v7/health.ts</code></td>
+<td>기능 단위 상태 센터</td>
+<td>DB·키·작업 큐·Worker·예약·연결·샌드박스·스킬 조회</td>
+</tr>
+<tr>
+<td><code>v7/routes.ts</code></td>
+<td><code>/api/v7/*</code> 라우트</td>
+<td><code>server.ts</code>에 등록</td>
+</tr>
+</tbody></table>
+<h2>기존 파일 변경</h2>
+<ul>
+<li><code>apps/gateway/src/browser.ts</code>: <code>[작업]</code> 스레드는 사용자 메인 브라우저 세션과 다른 세션(<code>biseo-&lt;uid&gt;-t&lt;thread10&gt;</code>)을 사용한다. 메인 대화 세션 이름은 그대로다.</li>
+<li><code>apps/gateway/src/tools.ts</code>: <code>ToolContext.taskId</code> 추가. 작업 실행 중 <code>fs_read/fs_write/fs_list/fs_delete/download_file/make_xlsx/make_docx/make_pdf/read_pdf</code>와 브라우저 다운로드·업로드는 <code>data/workspaces/&lt;userId&gt;/tasks/&lt;taskId&gt;/{files,artifacts}</code>를 사용한다(작업 간 파일 혼입 방지). 메인 대화는 기존 사용자 작업 공간을 그대로 쓴다.</li>
+<li><code>apps/gateway/src/runtime.ts</code>: 모든 도구 실행 전에 <code>v7/permissions.ts</code>의 <code>checkPermission</code>을 호출한다. 도구 이름으로 L0~L5 등급을 분류하고 접근 원장에 기록하며, L5는 실행하지 않고 거부 결과를 모델에 돌려준다. L4는 기존 승인 흐름(또는 자동 승인 설정) 없이는 실행하지 않는다. 승인 후 실행은 <code>decideApproval</code>에서 <code>approved_execute</code> 허용 기록을 남긴다. 도구 실행 후 <code>capability_stats</code>, 실행 종료 후 <code>model_outcomes</code>에 성과를 기록한다(실패해도 실행에는 영향 없음). 도구 호출 시 <code>run_id</code>로 작업을 찾아 <code>taskId</code>를 문맥에 전달한다.</li>
+<li><code>apps/gateway/src/tasks.ts</code> + <code>v7/schema.ts</code>: <code>tasks.verification_verdict</code>, <code>tasks.verified_at</code> 컬럼 추가(기존 DB에는 자동 ALTER).</li>
+<li><code>apps/gateway/src/server.ts</code>: <code>v7Routes</code> 등록. <code>tickTasks()</code>가 run 완료 시 <code>VERIFYING</code>에서 <code>verifyTaskOutput</code>을 실행해 결과를 기록한다. <code>FAILED</code>면 작업을 FAILED로 전환하고, <code>PASSED</code>/<code>UNVERIFIED</code>는 COMPLETED로 두되 알림 제목·본문에 검증 여부를 구분한다(미확인은 &quot;작업 종료(검증 미확인)&quot;).</li>
+<li><code>apps/gateway/test/core.test.ts</code>: T25/T26이 실제 시계에 의존하던 픽스처를 고정했다. 스케줄러의 슬롯 중복 방지 로직은 변경하지 않았고, 테스트가 생성 시각이 아닌 고정 표본 시각으로 <code>next_run_at</code>을 맞춘 뒤 같은 슬롯을 두 번 호출해 1회만 실행됨을 검증한다.</li>
+<li><code>apps/gateway/src/v7/skills.ts</code> 등의 상태 목록은 <code>draft·testing·review_required·active·deprecated·quarantined·archived</code>를 사용한다(기존 skills 라우트의 상태 목록은 변경하지 않음).</li>
+</ul>
+<h2>API 요약 (<code>/api/v7</code>)</h2>
+<ul>
+<li>상태: <code>GET /status</code>, <code>GET /health/components</code></li>
+<li>목표: <code>GET/POST /goals</code>, <code>GET/PATCH /goals/:id</code>, <code>POST /goals/:id/tasks</code></li>
+<li>판단: <code>POST /executive/classify</code></li>
+<li>실행 복구: <code>GET /execution/recovery</code>, <code>GET/POST /execution/checkpoints</code>, <code>GET /external-actions/:key</code>, <code>POST /external-actions</code>, <code>POST /external-actions/:key/complete</code></li>
+<li>검증: <code>GET /tasks/:id/verification</code>, <code>POST /tasks/:id/verify</code></li>
+<li>학습: <code>GET/POST /experiences</code>, <code>GET /reflections</code>, <code>POST /reflections/build</code>, <code>GET/PUT /user-model</code>, <code>POST /memories/consolidate</code></li>
+<li>스킬: <code>POST /skills/:id/evaluate</code>, <code>GET /skills/:id/versions</code>, <code>POST /skills/:id/rollback</code>, <code>GET /skill-evaluations</code></li>
+<li>능력·권한: <code>GET /capabilities/registry</code>, <code>POST /capabilities/outcome</code>, <code>GET /permissions/ledger</code>, <code>POST /permissions/check</code></li>
+<li>모델·오류: <code>GET/POST /models/outcomes</code>, <code>POST /errors/classify</code></li>
+<li>잠금: <code>GET /locks</code>, <code>POST /locks/acquire</code>, <code>POST /locks/release</code></li>
+</ul>
+<h2>화면 (0.6.36)</h2>
+<ul>
+<li><code>비서 상태</code> 메뉴(기본 간단 모드에 노출): 상태 센터, 장기 목표 등록/상태 변경/진행률, 최근 회고·오늘 회고 만들기.</li>
+<li><code>업무 작업</code>: 작업 목록에 검증 배지(<code>PASSED</code>=근거 확인, <code>UNVERIFIED</code>=검증 미확인, <code>FAILED</code>=검증 실패), 상세에 검증 기록 표시.</li>
+<li>헤드리스 검증 스크립트 <code>scripts/verify-v7-ui.mjs</code> 로 렌더·배지·콘솔 오류 없음 확인.</li>
+</ul>
+<h2>검증 결과</h2>
+<ul>
+<li><code>pnpm --dir apps/gateway exec tsc --noEmit</code> — 0 오류</li>
+<li><code>pnpm --dir apps/gateway test</code> — 157/157 통과</li>
+<li><code>node --test test/core.test.ts</code> — 85/85 통과. 기존 scheduler T25/T26 실패 해소.</li>
+<li><code>node --test test/v7.test.ts</code> — 8/8 통과.</li>
+<li><code>node --test test/v7-internal.test.ts</code> — 6/6 통과: 작업별 파일 격리, tickTasks 자동 검증(근거 없으면 UNVERIFIED·도구 근거 있으면 PASSED), 도구→capability_stats·run→model_outcomes 기록, /api/v7/status 스모크, 권한 브로커(terminal L4 승인 대기→승인 후 실행·원장 기록, 일반 도구 허용 기록).</li>
+<li><code>scripts/verify-sandbox-isolation.mts</code> — 9/9 통과: 격리 수단 없을 때 실행 거부, Docker 컨테이너 실실행(작업 폴더만 보임·네트워크 차단·루트 읽기 전용·호스트 파일 차단), Junction 우회 거부, local 모드 <code>isolated:false</code> 표기.</li>
+<li><code>scripts/verify-v7-ui.mjs</code> — 헤드리스 Chrome: 비서 상태 화면 렌더·업무 검증 배지·콘솔 오류 0건.</li>
+</ul>
+<h2>아직 안 된 것 (정직하게 남김)</h2>
+<ul>
+<li>작업 완료 후 자동 재개(재시작 시 INTERRUPTED 작업을 정책에 따라 자동 재큐잉)는 하지 않는다. 복구 계획 조회(<code>GET /api/v7/execution/recovery</code>)와 수동 재실행만 있다.</li>
+<li>외부 서비스 OAuth·브라우저 E2E 실계정 검증은 이번 범위 밖(모의·단위 검증만).</li>
+<li>스킬 자동 승격은 하지 않는다(평가 결과는 제안이며 <code>apply:true</code>로만 반영).</li>
+<li>운영자 전용 브로커 분리(관리자 권한 프로세스 분리)는 미구현.</li>
+<li><code>health_components</code>는 조회 시 갱신되며, 주기 감시 크론/watchdog 연동은 후속이다.</li>
+<li>외부 부작용 멱등 기록(<code>external_actions</code>)은 API·모듈로 제공되지만, 기존 발송 도구가 자동으로 이 기록을 쓰도록 연결하는 작업은 아직이다(idempotency.ts의 10분 캐시는 기존대로 동작).</li>
+</ul>
+
+    <footer class="foot">AI 비서 · 문서 정적 사이트 · <a href="https://github.com/10041107/ai-biseo" target="_blank" rel="noopener">소스 코드</a></footer>
+  </main>
+</div>
+</body>
+</html>

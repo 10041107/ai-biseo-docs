@@ -32,6 +32,12 @@
     </div></aside>
   <main class="content">
     <h1>Changelog</h1>
+<h2>0.6.49b — 숨은 작업 화면 세션 정리·Chrome 프로필 점유 문제 수정</h2>
+<ul>
+<li><code>ensureSession</code>이 이전 실행이 남긴 running 세션을 먼저 종료하고 새 세션을 만든다(같은 Chrome 프로필을 점유해 새 숨은 세션에서 창이 안 뜨던 문제)</li>
+<li><code>desktop_space_open_url</code>이 Chrome 창을 최대 25초 기다리고, 창이 없으면 사용자 화면 도구로 옮기지 말고 desktop_space_windows로 재확인하라고 안내</li>
+<li>규칙 17: 숨은 작업 화면 도구가 있는데 실패하면 사용자 화면 도구 대신 <code>desktop_space_windows</code>로 확인·재시도</li>
+</ul>
 <h2>0.6.49 — 숨은 작업 화면(backdesk 도입): 사용자의 마우스·키보드·화면을 건드리지 않는 AI 전용 데스크톱</h2>
 <ul>
 <li><code>desktop_space_see</code> 캡처 수정: backdesk <code>observe</code> 응답의 <code>image.pngBase64</code> 구조를 읽어 실제 PNG를 저장(이전에는 빈 파일이 저장돼 비전 답변이 실패). 규칙 17에 &quot;숨은 작업 화면 창은 desktop_space_see로만 보고 desktop_ocr·desktop_see는 사용자 화면 대상이라 쓰지 않는다&quot; 추가</li>
